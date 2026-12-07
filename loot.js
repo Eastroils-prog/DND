@@ -72,12 +72,18 @@
       if (taken >= cap || Math.random() >= it.drop.chance) return;
       taken++;
       const [lo, hi] = it.drop.qty, n = lo + Math.floor(Math.random() * (hi - lo + 1)) + (/large|huge|gargantuan/i.test(m.size || '') && hi > 1 ? 1 : 0);
-      const uses = window.MATERIALS.usesOf(it.id).map(r => r.name);
+      const uses = window.MATERIALS.usesOf(it.id).sort((x, y) => !!x.poison - !!y.poison).map(r => r.name);
       for (let i = 0; i < n; i++) out.items.push({ name: it.name, note: `material${uses.length ? ' — for ' + uses.slice(0, 3).join(', ') : ''} · harvest with Survival or Medicine`, cp: matPrice(it), mat: it.id });
     });
     if (!drops.length && !carries) out.items.push({ name: 'Trophy (head, horn or claw)', note: 'a collector might pay for it', cp: Math.max(5, Math.round((1 + cr) * 20)) });
     // trinkets, gems, magic (all rare)
     if (carries && Math.random() < 0.35) out.items.push({ name: pick(TRINKETS), note: 'trinket', cp: d(6) * 10 });
+    // a vial of poison (assassins, cultists, devils…) — Hell creatures carry Hell poisons
+    if (carries && window.POISONS && Math.random() < 0.06) {
+      const hell = (m.tags || []).some(t => /hell monster/i.test(t));
+      const list = window.POISONS.forLoot(cr).filter(p => (p.poison.family === 'infernal') === hell);
+      if (list.length) { const p = pick(list); out.items.push({ name: 'Vial of ' + p.name, note: `poison (DC ${p.poison.dc}${p.poison.perm ? ', ☠ permanent' : ''}) — ${p.poison.fail}`, cp: matPrice(p), mat: p.id }); }
+    }
     if (carries && cr >= 3 && Math.random() < 0.12) out.items.push(gem(cr));
     if (carries && Math.random() < magicChance(cr)) { const it = magicItem(rarityFor(cr)); if (it) out.items.push(it); } // wolves and slimes don't carry magic items
     if (m.boss) { const it = magicItem(rarityFor(Math.max(cr, 11))); if (it) out.items.push(it); out.cp += cp * 3; }

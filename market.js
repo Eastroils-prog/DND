@@ -58,9 +58,10 @@
   ];
   // monster materials (materials.js) are sold here too, in their own sections
   if (window.MATERIALS) ITEMS.push(...window.MATERIALS.items);
+  if (window.POISONS) ITEMS.push(...window.POISONS.items);   // ☠️ poisons & antidotes (poisons.js)
   const MAT_CATS = window.MATERIALS ? window.MATERIALS.CATS : [];
   // which market page an item belongs on: trade goods, 🧪 monster materials or 🔥 Hell materials
-  const viewOf = i => i.cat === MAT_CATS[0] ? 'materials' : i.cat === MAT_CATS[1] ? 'hell' : 'goods';
+  const viewOf = i => i.cat === MAT_CATS[0] ? 'materials' : i.cat === MAT_CATS[1] ? 'hell' : (i.poison || i.antidote) ? 'poisons' : 'goods';
   const allItems = () => ITEMS.concat(ms.customItems || []);           // every item (history is made for all of them)
   const isHidden = id => (ms.hiddenItems || []).includes(id);
   const visibleItems = () => allItems().filter(i => !isHidden(i.id));   // what the market shows (deleted items left out)
@@ -410,7 +411,9 @@
         <button class="btn ${mview === 'magic' ? 'on' : ''}" data-view="magic">🔮 Magic items</button>
         ${MAT_CATS.length ? `<button class="btn ${mview === 'materials' ? 'on' : ''}" data-view="materials">🧪 Monster materials</button>
         <button class="btn ${mview === 'hell' ? 'on' : ''} hell-tab" data-view="hell">🔥 Hell market</button>` : ''}
+        ${window.POISONS ? `<button class="btn ${mview === 'poisons' ? 'on' : ''} poison-tab" data-view="poisons">☠️ Poisons & antidotes</button>` : ''}
       </div>
+      ${mview === 'poisons' ? '<div class="small muted hell-note">☠️ Sold under the counter: most poisons are illegal. Pick a poison to see its save, what it does and which antidote cures it. ☠ PERMANENT poisons can only be healed by an Elixir of Mending, Greater Restoration or a Wish.</div>' : ''}
       ${mview === 'hell' ? '<div class="small muted hell-note">🔥 The market of Avernus. Prices here follow the soul-coin trade, not the war in Frindeval. Pick a Hell city (e.g. City of Stygia) above for local prices.</div>' : ''}
       <div id="magicView" ${mview === 'magic' ? '' : 'hidden'}></div>
       <div id="goodsView" ${mview === 'magic' ? 'hidden' : ''}>
@@ -424,7 +427,7 @@
           <div class="market-grid" id="mgrid"></div>
         </div>
         <aside class="panel">
-          ${mview === 'materials' || mview === 'hell' ? `<h3>⚒️ What can be crafted</h3><div id="craftList">${craftHtml()}</div>` : `<h3>📜 Town crier</h3>
+          ${mview === 'poisons' ? `<h3>🧪 Antidotes</h3><div id="craftList">${antidoteHtml()}</div>` : mview === 'materials' || mview === 'hell' ? `<h3>⚒️ What can be crafted</h3><div id="craftList">${craftHtml()}</div>` : `<h3>📜 Town crier</h3>
           <ul class="news">${headlines().map(h => `<li>${h}</li>`).join('')}</ul>`}
           <p class="small muted" style="margin-top:12px">Prices are in gold (gp), silver (sp) and copper (cp).
           ▲ red = more expensive, ▼ green = cheaper. Hover the big chart to see the price on any day.</p>
@@ -452,7 +455,7 @@
       </div>
       </div>`;
     root.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { mview = b.dataset.view; cat = 'All'; render(root); });
-    root.querySelectorAll('[data-mat]').forEach(a => a.onclick = e => { e.preventDefault(); selected = a.dataset.mat; cat = 'All'; renderChartPanel(); renderGrid(); root.querySelector('#chartPanel').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    root.querySelectorAll('[data-mat]').forEach(a => a.onclick = e => { e.preventDefault(); jumpTo(a.dataset.mat); });
     if (mview === 'magic') renderMagic();
     root.querySelector('#citySel').onchange = e => {
       ms.cityId = e.target.value || null; saveM(); for (const k in live) live[k] = 0; render(root);
@@ -547,8 +550,8 @@
         <div class="stat"><div class="k">Highest in this period</div><div class="v">${formatCoins(Math.max(...shown))}</div></div>
         <div class="stat"><div class="k">A year ago</div><div class="v">${formatCoins(all[Math.max(0, t - 365)])}</div></div>
       </div>
-      ${it.drop ? matInfoHtml(it) : ''}`;
-    panel.querySelectorAll('[data-mat]').forEach(a => a.onclick = e => { e.preventDefault(); selected = a.dataset.mat; renderChartPanel(); renderGrid(); });
+      ${it.drop ? matInfoHtml(it) : ''}${it.poison ? poisonInfoHtml(it) : ''}${it.antidote ? antiInfoHtml(it) : ''}`;
+    panel.querySelectorAll('[data-mat]').forEach(a => a.onclick = e => { e.preventDefault(); jumpTo(a.dataset.mat); });
     panel.querySelectorAll('[data-range]').forEach(b => b.onclick = () => { view = { from: +b.dataset.range, to: 0 }; hoverIdx = null; renderChartPanel(); });
     const rz = panel.querySelector('#resetZoom'); if (rz) rz.onclick = () => { view = { from: 730, to: 0 }; renderChartPanel(); };
     panel.querySelector('#timePick').onsubmit = e => {
@@ -600,10 +603,56 @@
   function recipeCost(r) { return r.needs.reduce((s, n) => s + Math.min(...window.MATERIALS.ids(n).map(cpOf)) * n[1], 0); }
   const nameOf = id => (allItems().find(i => i.id === id) || { name: id }).name;
   const needText = n => `${n[1]}× ${window.MATERIALS.ids(n).map(id => `<a href="#" data-mat="${esc(id)}">${esc(nameOf(id))}</a>`).join(' or ')}`;
+  // select an item, switching market page if it lives on another one (e.g. a material link inside a poison)
+  function jumpTo(id) {
+    const it = allItems().find(i => i.id === id); if (!it) return;
+    selected = id; cat = 'All';
+    if (viewOf(it) !== mview) { mview = viewOf(it); render(root); } else { renderChartPanel(); renderGrid(); }
+    const p = root.querySelector('#chartPanel'); if (p && p.scrollIntoView) p.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  const recipeOf = id => window.MATERIALS && window.MATERIALS.recipes.find(r => r.value.good === id);
+  function makeHtml(id) {
+    const r = recipeOf(id); if (!r) return '';
+    return `<div class="small" style="margin-top:4px"><b>⚒️ How to make it:</b> ${r.needs.map(needText).join(' + ')}
+      <span class="muted">· ${esc(r.tool)}, DC ${r.dc} · ${esc(r.time)} · materials ≈ ${formatCoins(recipeCost(r))}</span></div>`;
+  }
+  const link = it => `<a href="#" data-mat="${esc(it.id)}">${esc(it.name)}</a>`;
+  function poisonInfoHtml(it) {
+    const p = it.poison, P = window.POISONS, F = P.FAMILIES;
+    return `<div class="mat-info poison-info ${p.perm ? 'perm' : ''}">
+      <div>${p.perm ? '<span class="tag-badge perm-badge">☠ PERMANENT</span> ' : ''}<span class="tag-badge">${esc(p.kind)}</span> <span class="tag-badge">${esc(F[p.family])}</span></div>
+      <div class="small" style="margin-top:6px"><b>Save:</b> DC ${p.dc} Constitution</div>
+      <div class="small"><b>❌ Failed save:</b> ${esc(p.fail)}</div>
+      <div class="small"><b>✅ Successful save:</b> ${esc(p.ok)}</div>
+      <div class="small muted" style="margin-top:4px">${esc(p.where)}</div>
+      <div class="small" style="margin-top:4px"><b>🧪 Cured by:</b> ${P.curesFor(it).map(link).join(' · ')}${p.perm ? ' <span class="muted">(or Greater Restoration / Wish)</span>' : ' <span class="muted">(or Lesser Restoration / Protection from Poison)</span>'}</div>
+      ${makeHtml(it.id)}
+    </div>`;
+  }
+  function antiInfoHtml(it) {
+    const a = it.antidote, P = window.POISONS, F = P.FAMILIES, list = P.curedBy(it);
+    return `<div class="mat-info poison-info">
+      <div class="small"><b>✅ Cures:</b> ${a.cures === 'all' ? 'every poison' : a.cures.map(f => esc(F[f])).join(' and ')} — ${list.length} poisons here</div>
+      <div class="small"><b>🛡 Immune for:</b> ${esc(a.immune)}</div>
+      <div class="small"><b>💪 Heals:</b> ${esc(a.restores)}</div>
+      <div class="small down-bad"><b>⚠️ But you are weaker:</b> ${esc(a.drawback)}</div>
+      <div class="small muted" style="margin-top:4px">${esc(a.where)}</div>
+      <div class="small" style="margin-top:4px"><b>Works on:</b> ${list.map(link).join(' · ')}</div>
+      ${makeHtml(it.id)}
+    </div>`;
+  }
+  function antidoteHtml() {
+    const P = window.POISONS; if (!P) return '';
+    return `<p class="small muted">Each antidote cures a kind of poison and makes you immune to it for a while — but leaves you weaker.</p>` +
+      P.items.filter(i => i.antidote && !isHidden(i.id)).map(it => `<div class="craft">
+        <div><b>${link(it)}</b> <span class="small">${cache && cache[it.id] ? formatCoins(livePrice(it.id)) : ''}</span></div>
+        <div class="small">Cures: ${it.antidote.cures === 'all' ? '<b>everything</b>' : it.antidote.cures.map(f => esc(P.FAMILIES[f])).join(', ')} · immune ${esc(it.antidote.immune)}</div>
+        <div class="small down-bad">⚠️ ${esc(it.antidote.drawback)}</div></div>`).join('');
+  }
   function craftHtml() {
     const M = window.MATERIALS; if (!M) return '';
     const want = mview === 'hell' ? M.CATS[1] : M.CATS[0];
-    const list = M.recipes.filter(r => r.needs.some(n => M.ids(n).some(id => { const it = M.byId(id); return it && it.cat === want; })));
+    const list = M.recipes.filter(r => !r.poison && r.needs.some(n => M.ids(n).some(id => { const it = M.byId(id); return it && it.cat === want; })));
     return `<p class="small muted">Materials cost vs. what the result is worth here today.</p>` + list.map(r => {
       const cost = recipeCost(r), val = recipeValue(r);
       return `<div class="craft">
@@ -614,13 +663,15 @@
     }).join('');
   }
   function matInfoHtml(it) {
-    const M = window.MATERIALS, d = it.drop, uses = M.usesOf(it.id);
+    const M = window.MATERIALS, d = it.drop, all = M.usesOf(it.id), uses = all.filter(r => !r.poison);
+    const tox = all.filter(r => r.poison).map(r => allItems().find(i => i.id === r.value.good)).filter(Boolean);
     const who = String(d.types).replace(/^\/|\/$/g, '').split('|').map(s => s.replace(/\\b/g, '')).join(', ');
     const mons = (window.BESTIARY || []).filter(m => M.dropsFor(m).includes(it)).sort((a, b) => crNum(a.cr) - crNum(b.cr));
     return `<div class="mat-info">
       ${it.note ? `<p class="small">${esc(it.note)}</p>` : ''}
       <div class="small"><b>🗡 Dropped by:</b> ${d.hell ? '🔥 Hell monsters' : 'creatures'} of type <i>${esc(who)}</i>, CR ${d.minCr < 1 ? 'any' : d.minCr + ' or higher'}${mons.length ? ` — e.g. ${mons.slice(0, 6).map(m => esc(m.name) + ' (CR ' + esc(m.cr) + ')').join(', ')}${mons.length > 6 ? ` and ${mons.length - 6} more` : ''}` : ''}</div>
       <div class="small" style="margin-top:4px"><b>⚒️ Used to craft:</b> ${uses.length ? uses.map(r => `${esc(r.name)} <span class="muted">(${r.needs.map(n => n[1] + '× ' + window.MATERIALS.ids(n).map(nameOf).join(' or ')).join(' + ')})</span>`).join(' · ') : '<span class="muted">sold to collectors and alchemists</span>'}</div>
+      ${tox.length ? `<div class="small" style="margin-top:4px"><b>☠️ Poisons & antidotes made with it:</b> ${tox.map(link).join(' · ')}</div>` : ''}
     </div>`;
   }
   const crNum = cr => { const s = String(cr || '0'); return s.includes('/') ? Number(s.split('/')[0]) / Number(s.split('/')[1]) : Number(s) || 0; };
@@ -632,7 +683,7 @@
     const items = viewItems().filter(i => cat === 'All' || i.cat === cat);
     grid.innerHTML = items.map(it => `
       <div class="mcard ${it.id === selected ? 'sel' : ''}" data-id="${it.id}">
-        <div class="nm">${esc(it.name)}${!readOnly ? ` <button class="btn-x" title="Delete this item from the market" data-delitem="${it.id}">🗑</button>` : ''}</div>
+        <div class="nm">${it.poison && it.poison.perm ? '☠ ' : ''}${esc(it.name)}${!readOnly ? ` <button class="btn-x" title="Delete this item from the market" data-delitem="${it.id}">🗑</button>` : ''}</div>
         <div class="unit">${esc(it.unit)} · ${esc(it.cat)}${it.custom ? ' · ✨ yours' : ''}</div>
         <div class="pr" data-price="${it.id}">${formatCoins(livePrice(it.id))}</div>
         <div class="small" data-chg="${it.id}"></div>

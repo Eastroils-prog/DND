@@ -1314,8 +1314,10 @@
       text: 'Places on this map: ' + Object.keys(m.pins).map(id => (loc(id) || {}).name).filter(Boolean).join(', ') }));
     const M = window.Market;
     if (M && M.visibleGoods) M.visibleGoods().forEach(it => { const p = M.priceNow(it.id); if (p == null) return;
-      docs.push({ id: 'g:' + it.id, type: 'market', icon: '💰', title: it.name, sub: `${M.formatCoins(p)} ${it.unit} · ${it.cat}`,
-        text: `Price today: ${M.formatCoins(p)} ${it.unit}. Normal (rulebook) price: ${M.formatCoins(it.base)}. Category: ${it.cat}.` }); });
+      docs.push({ id: 'g:' + it.id, type: 'market', icon: it.poison ? '☠️' : it.antidote ? '🧪' : '💰', title: it.name, sub: `${M.formatCoins(p)} ${it.unit} · ${it.cat}`,
+        text: [`Price today: ${M.formatCoins(p)} ${it.unit}. Normal (rulebook) price: ${M.formatCoins(it.base)}. Category: ${it.cat}.`, it.note,
+          it.poison && `Poison (${it.poison.kind}), DC ${it.poison.dc} Constitution save${it.poison.perm ? ', PERMANENT' : ''}. Failed save: ${it.poison.fail} ${it.poison.where}`,
+          it.antidote && `Antidote. Cures ${it.antidote.cures === 'all' ? 'every poison' : it.antidote.cures.join(', ')}. Immune for ${it.antidote.immune}. ${it.antidote.restores} Drawback: ${it.antidote.drawback}`].filter(Boolean).join('\n') }); });
     if (window.MAGIC) {
       window.MAGIC.ITEMS.forEach(it => { const p = M && M.magicPriceNow ? M.magicPriceNow(it.name) : it.price;
         docs.push({ id: 'mi:' + it.name, type: 'magic', icon: '🔮', title: it.name, weight: 0.9, sub: `${it.rarity} ${it.type}${it.attune ? ' (attunement)' : ''} · ${Math.round(p).toLocaleString()} gp`,

@@ -423,3 +423,7 @@ body.locked .search-btn { display: none !important; }
 .craft:last-child { border-bottom: none; }
 .up-good { color: var(--green); } .down-bad { color: var(--red); }
 #craftList { max-height: 70vh; overflow: auto; }
+/* ☠️ poisons & antidotes */
+.view-tabs .poison-tab.on { background: linear-gradient(180deg, #2f5a2a, #1b3a17); border-color: #6fbf4a; color: #e2ffd5; }
+.poison-info.perm { border-color: #8e44ad; }
+.perm-badge { background: #5b1f6e; color: #f3dcff; border-color: #a55bc4; }
