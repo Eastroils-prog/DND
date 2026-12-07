@@ -427,3 +427,4 @@ body.locked .search-btn { display: none !important; }
 .view-tabs .poison-tab.on { background: linear-gradient(180deg, #2f5a2a, #1b3a17); border-color: #6fbf4a; color: #e2ffd5; }
 .poison-info.perm { border-color: #8e44ad; }
 .perm-badge { background: #5b1f6e; color: #f3dcff; border-color: #a55bc4; }
+.score-rule { margin-top: 6px; padding: 6px 8px; border-left: 3px solid var(--gold, #e0b04a); background: rgba(224,176,74,.08); border-radius: 4px; }

@@ -624,6 +624,7 @@
       <div class="small" style="margin-top:6px"><b>Save:</b> DC ${p.dc} Constitution</div>
       <div class="small"><b>❌ Failed save:</b> ${esc(p.fail)}</div>
       <div class="small"><b>✅ Successful save:</b> ${esc(p.ok)}</div>
+      ${p.scoreDmg ? `<div class="small score-rule">${esc(P.SCORE_RULE)}</div>` : ''}
       <div class="small muted" style="margin-top:4px">${esc(p.where)}</div>
       <div class="small" style="margin-top:4px"><b>🧪 Cured by:</b> ${P.curesFor(it).map(link).join(' · ')}${p.perm ? ' <span class="muted">(or Greater Restoration / Wish)</span>' : ' <span class="muted">(or Lesser Restoration / Protection from Poison)</span>'}</div>
       ${makeHtml(it.id)}
