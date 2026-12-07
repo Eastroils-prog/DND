@@ -23,32 +23,17 @@
   const pctFor = roll => { let p = 0; tiers.forEach(t => { if (roll >= t.dc) p = t.pct; }); return p; };
 
   // ---------- loot tables ----------
-  const PARTS = [
-    [/devil/, ['Devil horn', 'Vial of infernal ichor', 'Barbed devil-spine', 'Strip of devil hide']],
-    [/demon/, ['Vial of abyssal ichor', 'Demon claw', 'Chaos-stained fang', 'Demon eye in a jar']],
-    [/fiend/, ['Brimstone-scented horn', 'Vial of fiend blood']],
-    [/dragon/, ['Dragon scale', 'Dragon tooth', 'Vial of dragon blood']],
-    [/undead/, ['Grave dust', 'Cursed bone', 'Ectoplasm in a jar']],
-    [/construct/, ['Arcane core shard', 'Enchanted gears', 'Rune-etched plate']],
-    [/elemental/, ['Bottled elemental essence', 'Glowing core stone']],
-    [/plant/, ['Potent sap', 'Rare seeds', 'Bark with healing resin']],
-    [/fey/, ['Glimmering dust', 'Fey-touched flower']],
-    [/celestial/, ['Radiant feather', 'Vial of holy light']],
-    [/monstrosity/, ['Venom gland', 'Monster hide', 'Strange heart']],
-    [/beast/, ['Pelt', 'Teeth and claws', 'Fresh meat (2 days of rations)']],
-    [/humanoid/, ['Weapon in good condition', 'Armour pieces']],
-  ];
   const TRINKETS = ['a tarnished locket with a portrait inside', 'a letter in a language nobody in the party reads', 'a scrap of a map', 'a silver ring with a crest',
     'a lucky dice that always rolls 6 (or does it?)', 'a key to an unknown door', 'a small diary with the last page torn out', 'a bag of strange black salt',
     'a tooth on a string', 'an unsigned contract', 'a holy symbol of a forgotten god', 'a music box that plays a sad song', 'a wanted poster with a familiar face'];
-  const GEMS = [[10, ['azurite', 'hematite', 'obsidian', 'tiger eye']], [50, ['bloodstone', 'carnelian', 'moonstone', 'onyx']],
-    [100, ['amber', 'garnet', 'jade', 'pearl']], [500, ['black pearl', 'topaz', 'alexandrite']], [1000, ['emerald', 'black opal', 'fire opal']]];
-  const ART = [[25, 'a silver ewer'], [25, 'a carved bone statuette'], [250, 'a gold ring set with bloodstones'], [250, 'a carved ivory statuette'],
-    [750, 'a silver chalice set with moonstones'], [750, 'an obsidian statuette with gold inlay'], [2500, 'a fine gold chain set with a fire opal']];
+  const GEMS = [[1, ['rough quartz', 'agate', 'hematite']], [5, ['azurite', 'obsidian', 'tiger eye']], [10, ['bloodstone', 'carnelian', 'moonstone']],
+    [50, ['amber', 'garnet', 'jade', 'pearl']], [100, ['black pearl', 'topaz']], [500, ['emerald', 'fire opal']]];
+  const ART = [[2, 'a pewter cup'], [3, 'a carved bone statuette'], [5, 'a silver ewer'], [10, 'a brass candlestick with gems of glass'], [25, 'a gold ring set with a bloodstone'],
+    [75, 'a silver chalice set with moonstones'], [250, 'an obsidian statuette with gold inlay']];
   const RAR = ['common', 'uncommon', 'rare', 'very rare', 'legendary'];
   const rarityFor = cr => cr <= 4 ? (Math.random() < 0.7 ? 'common' : 'uncommon') : cr <= 10 ? (Math.random() < 0.6 ? 'uncommon' : 'rare')
     : cr <= 16 ? (Math.random() < 0.6 ? 'rare' : 'very rare') : (Math.random() < 0.7 ? 'very rare' : 'legendary');
-  const magicChance = cr => cr <= 4 ? 0.06 : cr <= 10 ? 0.15 : cr <= 16 ? 0.3 : 0.45;
+  const magicChance = cr => cr <= 4 ? 0.02 : cr <= 10 ? 0.06 : cr <= 16 ? 0.12 : 0.2;
   function magicItem(rarity) {
     const all = (window.MAGIC && window.MAGIC.ITEMS) || [];
     const pool = all.filter(i => i.rarity === rarity);
@@ -60,32 +45,42 @@
   const gem = cr => { const tier = GEMS[Math.min(GEMS.length - 1, Math.floor(cr / 4))]; return { name: `${pick(tier[1])} gem`, note: 'gemstone', cp: tier[0] * 100 }; };
 
   // everything one creature carries
+  // ---------- one creature ----------
+  // Frindeval money is scarce: a peasant earns about 1 gp a MONTH. So coins are mostly copper and silver,
+  // and only creatures that would carry a purse have any. Wolves, slimy demons, oozes etc. drop materials instead.
+  const matPrice = it => { const p = window.Market && window.Market.priceNow ? window.Market.priceNow(it.id) : null; return Math.max(1, Math.round(p || it.base)); };
   function lootFor(m) {
     const cr = crNum(m.cr), type = String(m.type || '').toLowerCase(), int = (m.abil || [])[3] || 10;
     const out = { cp: 0, items: [] };
-    const carries = int >= 6 && !/beast|plant|ooze/.test(type);
-    // coins
-    let cp = 0;
-    if (cr < 1) cp = dice(2, 6) * 10;
-    else if (cr <= 4) cp = (dice(2, 6) + Math.round(cr * 2)) * 100;
-    else if (cr <= 10) cp = dice(4, 6) * 5 * 100;
-    else if (cr <= 16) cp = dice(2, 6) * 40 * 100;
-    else cp = dice(4, 6) * 100 * 100;
+    const carries = /humanoid/.test(type) || (int >= 8 && !/beast|plant|ooze|swarm|construct|elemental/.test(type));
+    // coins (in copper: 10 cp = 1 sp, 100 cp = 1 gp)
+    let cp;
+    if (cr < 1) cp = d(6) - 1;                 // 0–5 cp
+    else if (cr <= 2) cp = d(6) + d(4) * 10;   // a few silver
+    else if (cr <= 4) cp = dice(2, 6) * 10;    // 2–12 sp
+    else if (cr <= 8) cp = dice(3, 6) * 10 + d(2) * 100;
+    else if (cr <= 12) cp = dice(2, 4) * 100;  // 2–8 gp
+    else if (cr <= 16) cp = dice(3, 6) * 100;
+    else cp = dice(5, 6) * 100;
     if (carries) out.cp += cp;
-    else if (Math.random() < 0.25) { out.cp += Math.round(cp / 2); out.items.push({ name: 'Remains of an earlier victim', note: 'the coins above came from them', cp: 0 }); }
-    // monster parts
-    const parts = (PARTS.find(([re]) => re.test(type)) || [null, ['Trophy (head, horn or claw)']])[1];
-    out.items.push({ name: pick(parts), note: 'harvest with a Survival or Medicine check', cp: Math.max(1, Math.round((2 + cr * 6) * (0.6 + Math.random() * 0.8))) * 100 });
-    // Hell monsters carry soul coins
-    if ((m.tags || []).some(t => /hell monster/i.test(t)) && Math.random() < 0.4) {
-      const n = d(Math.ceil(cr / 4) + 1);
-      for (let i = 0; i < n; i++) out.items.push({ name: 'Soul coin', note: 'infernal currency — a trapped soul whispers inside', cp: 2500 });
-    }
-    // trinkets, gems, magic
-    if (carries && Math.random() < 0.5) out.items.push({ name: pick(TRINKETS), note: 'trinket', cp: d(25) * 100 });
-    if (cr >= 3 && Math.random() < 0.3) out.items.push(gem(cr));
-    if (Math.random() < magicChance(cr)) { const it = magicItem(rarityFor(cr)); if (it) out.items.push(it); }
-    if (m.boss) { const it = magicItem(rarityFor(Math.max(cr, 11))); if (it) out.items.push(it); out.cp += cp * 2; }
+    // materials (instead of gold for beasts and mindless monsters, on top of it for the rest)
+    const drops = window.MATERIALS ? window.MATERIALS.dropsFor(m) : [];
+    // a body gives only a few useful things: 1 kind under CR 5, 2 kinds up to CR 10, 3 above
+    const cap = cr < 5 ? 1 : cr <= 10 ? 2 : 3;
+    let taken = 0;
+    drops.slice().sort(() => Math.random() - 0.5).forEach(it => {
+      if (taken >= cap || Math.random() >= it.drop.chance) return;
+      taken++;
+      const [lo, hi] = it.drop.qty, n = lo + Math.floor(Math.random() * (hi - lo + 1)) + (/large|huge|gargantuan/i.test(m.size || '') && hi > 1 ? 1 : 0);
+      const uses = window.MATERIALS.usesOf(it.id).map(r => r.name);
+      for (let i = 0; i < n; i++) out.items.push({ name: it.name, note: `material${uses.length ? ' — for ' + uses.slice(0, 3).join(', ') : ''} · harvest with Survival or Medicine`, cp: matPrice(it), mat: it.id });
+    });
+    if (!drops.length && !carries) out.items.push({ name: 'Trophy (head, horn or claw)', note: 'a collector might pay for it', cp: Math.max(5, Math.round((1 + cr) * 20)) });
+    // trinkets, gems, magic (all rare)
+    if (carries && Math.random() < 0.35) out.items.push({ name: pick(TRINKETS), note: 'trinket', cp: d(6) * 10 });
+    if (carries && cr >= 3 && Math.random() < 0.12) out.items.push(gem(cr));
+    if (carries && Math.random() < magicChance(cr)) { const it = magicItem(rarityFor(cr)); if (it) out.items.push(it); } // wolves and slimes don't carry magic items
+    if (m.boss) { const it = magicItem(rarityFor(Math.max(cr, 11))); if (it) out.items.push(it); out.cp += cp * 3; }
     return out;
   }
 
@@ -97,19 +92,23 @@
       for (let i = 0; i < n; i++) { const l = lootFor(m); pool.cp += l.cp; l.items.forEach(x => pool.items.push({ ...x, from: m.name })); }
     });
     if (hoard) { // dungeon / lair treasure pile
-      pool.cp += pool.cp * 4 + dice(4, 6) * 100 * Math.max(1, Math.round(maxCr));
-      for (let i = 0, k = d(4); i < k; i++) { const it = magicItem(rarityFor(maxCr)); if (it) pool.items.push({ ...it, from: 'the hoard' }); }
-      for (let i = 0, k = d(6); i < k; i++) pool.items.push({ ...gem(maxCr), from: 'the hoard' });
-      const art = ART.filter(a => a[0] <= 250 + maxCr * 150);
+      pool.cp += pool.cp * 2 + dice(2, 6) * 10 * Math.max(1, Math.round(maxCr));
+      for (let i = 0, k = d(2); i < k; i++) { const it = magicItem(rarityFor(maxCr)); if (it) pool.items.push({ ...it, from: 'the hoard' }); }
+      for (let i = 0, k = d(4); i < k; i++) pool.items.push({ ...gem(maxCr), from: 'the hoard' });
+      const art = ART.filter(a => a[0] <= 5 + maxCr * 15);
       for (let i = 0, k = d(3); i < k; i++) { const a = pick(art); pool.items.push({ name: a[1], note: 'art object', cp: a[0] * 100, from: 'the hoard' }); }
     }
     // how well hidden each thing is: cheap things are found first, valuable ones need a better roll (with some luck mixed in)
     pool.items.forEach(x => { x.hide = (x.cp + 50) * (0.5 + Math.random()); });
     pool.items.sort((a, b) => a.hide - b.hide);
     // nat 20 bonus: something better than anything they'd normally find
-    const best = Math.max(0, ...pool.items.filter(x => x.magic).map(x => RAR.indexOf(x.note.split(' ').slice(0, x.note.startsWith('very') ? 2 : 1).join(' '))));
-    const r = RAR[Math.min(RAR.length - 1, Math.max(best + 1, RAR.indexOf(rarityFor(maxCr)) + 1))];
-    pool.bonus = magicItem(r) || { name: 'A hidden stash', note: 'extra coins', cp: Math.round(pool.cp / 2) + 1000 };
+    // nat 20 bonus: weak fights → a hidden stash or the best material they could drop; strong fights → a magic item
+    const mats = rows.flatMap(({ m }) => window.MATERIALS ? window.MATERIALS.dropsFor(m) : []).sort((x, y) => y.base - x.base);
+    const stash = { name: 'A hidden stash', note: 'a purse someone hid nearby', cp: Math.max(20, Math.round(pool.cp / 2)) };
+    if (maxCr >= 5 && Math.random() < 0.6) pool.bonus = magicItem(rarityFor(maxCr)) || stash;
+    else if (mats.length && Math.random() < 0.6) { const it = mats[0]; pool.bonus = { name: it.name, note: 'a perfect, extra-large specimen (worth double)', cp: matPrice(it) * 2, mat: it.id }; }
+    else if (maxCr >= 1 && Math.random() < 0.15) pool.bonus = magicItem('common') || stash;
+    else pool.bonus = stash;
     pool.bonusClue = pick(['a map to a hidden cache nearby', 'a letter naming who sent these creatures', 'a key that opens something in the next room',
       'a secret door behind where the creatures stood', 'a journal page with a clue to your current quest']);
     return pool;
@@ -118,8 +117,8 @@
   function found(pool, pct, nat20) {
     const n = pct >= 100 ? pool.items.length : Math.floor(pool.items.length * pct / 100);
     const items = pool.items.slice(0, n);
-    if (nat20) items.push({ ...pool.bonus, from: '⭐ natural 20' });
-    return { cp: Math.round(pool.cp * pct / 100) + (nat20 && !pool.bonus.magic ? pool.bonus.cp : 0), items };
+    if (nat20 && pool.bonus.name !== 'A hidden stash') items.push({ ...pool.bonus, from: '⭐ natural 20' });
+    return { cp: Math.round(pool.cp * pct / 100) + (nat20 && pool.bonus.name === 'A hidden stash' ? pool.bonus.cp : 0), items };
   }
   function group(items) { // "Soul coin ×3"
     const g = new Map();
@@ -184,6 +183,7 @@
         ${mine ? `<div class="panel loot-found"><b>${nat20 ? '⭐ Natural 20 — they find everything, plus something extra!' : `They rolled ${r}: they find ${pctFor(r)}% of the loot.`}</b>
           <div style="margin-top:6px">💰 <b>${gpText(mine.cp)}</b> in coins</div>
           <ul class="small">${group(mine.items).map(x => `<li>${x.n > 1 ? x.n + '× ' : ''}<b>${esc(x.name)}</b> <span class="muted">(${esc(x.note)}${x.cp ? ' · ' + gpText(x.total) : ''}${x.from ? ' · from ' + esc(x.from) : ''})</span></li>`).join('') || '<li class="muted">No items — just coins.</li>'}</ul>
+          ${nat20 && pool.bonus.name === 'A hidden stash' ? `<div class="small">⭐ Bonus: <b>a hidden stash</b> — ${gpText(pool.bonus.cp)} more in coins (already counted above).</div>` : ''}
           ${nat20 ? `<div class="small">🗝 Also: <b>${esc(pool.bonusClue)}</b>.</div>` : ''}
           <button class="btn small" id="lootCopy" style="margin-top:6px">📋 Copy for the players</button></div>` : ''}
         <div class="table-wrap"><table class="loot-table"><thead><tr><th>Investigation</th><th class="num">Found</th><th class="num">Coins</th><th>Items</th><th class="num">Worth</th></tr></thead><tbody>

@@ -414,3 +414,12 @@ body.locked .search-btn { display: none !important; }
 .loot-roll input[type=number] { width: 96px; flex: 0 0 auto; }
 .loot-roll .check { flex: 0 0 auto; }
 @media (max-width: 800px) { .loot-opts #lootRoll { width: 100%; } }
+
+/* ---------- monster materials & crafting ---------- */
+.view-tabs .hell-tab.on { background: linear-gradient(180deg, #7a1d14, #4d100b); border-color: #c0392b; color: #ffd9c9; }
+.hell-note { margin: -4px 0 10px; }
+.mat-info { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.craft { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.craft:last-child { border-bottom: none; }
+.up-good { color: var(--green); } .down-bad { color: var(--red); }
+#craftList { max-height: 70vh; overflow: auto; }
