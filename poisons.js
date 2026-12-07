@@ -11,6 +11,9 @@
    family: which antidote works on it
      venom (animal & monster venom) · plant · blood · paralytic · sleep
      mind · fey · rot (grave & necrotic) · mineral · infernal (Hell)
+   SCORE DAMAGE (📉): the score is lowered, and after each long rest you
+     make a Constitution save, DC 15 − the points you have lost in that
+     score; on a success you get 1 point back (lost 4 → DC 11).
    perm: true = the damage stays forever unless cured by an
      Elixir of Mending, Greater Restoration or a Wish.
    ========================================================= */
@@ -24,17 +27,17 @@
   // [id, name, category, how it gets in, save DC, family, price gp, on a failed save, on a success, needs [[material, n], …], craft DC, time, where found, permanent?]
   const RAW = [
     // ---------------- weakening: lowers ability scores ----------------
-    ['p-weakroot', 'Weakroot extract', W, 'Ingested', 11, 'plant', 40, 'Strength score drops by 1d4 for 24 hours.', 'No effect.', [['mat-sap', 2]], 11, '4 hours', 'Swamp herb-witches and jealous wrestlers.'],
-    ['p-numbing-kiss', "Spider's numbing kiss", W, 'Injury', 12, 'venom', 80, 'Dexterity score drops by 1d4 until a long rest, and poisoned for 1 hour.', 'Poisoned for 1 minute.', [['mat-venom', 1]], 12, '1 day', 'Giant spiders and the people who milk them.'],
-    ['p-marsh-adder', 'Marsh-adder venom', W, 'Injury', 13, 'venom', 120, '2d10 poison damage and Constitution score drops by 1d4 until a long rest.', 'Half damage, no score loss.', [['mat-venom', 1], ['mat-teeth', 1]], 12, '1 day', 'Snakes of the southern marshes.'],
-    ['p-dullwit', 'Dullwit powder', W, 'Inhaled', 12, 'mind', 90, 'Intelligence score drops by 1d6 for 8 hours. At 0 Intelligence you fall unconscious.', 'Disadvantage on Intelligence checks for 1 minute.', [['mat-sap', 1], ['mat-fey-dust', 1]], 13, '1 day', 'Used by card-cheats and kidnappers.'],
-    ['p-gloomcap', 'Gloomcap spores', W, 'Inhaled', 13, 'plant', 100, 'Wisdom score drops by 1d4 and disadvantage on Perception for 8 hours.', 'Disadvantage on Perception for 1 minute.', [['mat-sap', 1], ['mat-ooze-jelly', 1]], 12, '1 day', 'A grey mushroom that grows in deep caves.'],
-    ['p-witch-mumble', "Witch's mumble", W, 'Ingested', 13, 'mind', 110, 'Charisma score drops by 1d6 for 24 hours and your voice cracks like an old crow.', 'No effect.', [['mat-fey-dust', 1], ['mat-grave-dust', 1]], 13, '1 day', 'A favourite of jealous rivals at court.'],
-    ['p-crawling-ague', 'Crawling ague', W, 'Ingested', 14, 'rot', 200, 'Strength score drops by 1 every dawn. Repeat the save each long rest: 3 successes end it. Lost Strength comes back 1 per day after.', 'No effect.', [['mat-grave-dust', 2], ['mat-bone', 1]], 14, '2 days', 'Spread by rats from old graveyards.'],
-    ['p-bone-thief', 'Bone-thief', W, 'Contact', 15, 'rot', 300, 'Constitution score drops by 1d6 until a long rest. At 0 Constitution you die.', 'Constitution drops by 1 until a long rest.', [['mat-grave-dust', 2], ['mat-ectoplasm', 1]], 15, '2 days', 'Dust from wraith-haunted tombs.'],
-    ['p-deathcap', 'Deathcap stew', W, 'Ingested', 15, 'plant', 250, '4d6 poison damage, Strength and Constitution scores each drop by 1d4 until a long rest.', 'Half damage, no score loss.', [['mat-sap', 3]], 14, '1 day', 'Looks exactly like a tasty field mushroom.'],
-    ['p-leech-moth', 'Leech-moth dust', W, 'Contact', 14, 'blood', 180, 'Strength and Dexterity scores each drop by 1d4 for 1 hour.', 'Strength drops by 1 for 1 hour.', [['mat-fey-dust', 1], ['mat-chitin', 1]], 13, '1 day', 'Wing-dust of night moths that drink blood.'],
-    ['p-mindworm', 'Mindworm eggs', W, 'Ingested', 16, 'mind', 600, 'Intelligence score drops by 1d4 every day for 5 days. A successful save on a day ends it. Lost Intelligence comes back after a week.', 'No effect.', [['mat-ooze-jelly', 2], ['mat-arcane-core', 1]], 16, '3 days', 'Laid by brain-eating parasites from the Underdark.'],
+    ['p-weakroot', 'Weakroot extract', W, 'Ingested', 11, 'plant', 40, '1d4 Strength damage 📉.', 'No effect.', [['mat-sap', 2]], 11, '4 hours', 'Swamp herb-witches and jealous wrestlers.'],
+    ['p-numbing-kiss', "Spider's numbing kiss", W, 'Injury', 12, 'venom', 80, '1d4 Dexterity damage 📉, and poisoned for 1 hour.', 'Poisoned for 1 minute.', [['mat-venom', 1]], 12, '1 day', 'Giant spiders and the people who milk them.'],
+    ['p-marsh-adder', 'Marsh-adder venom', W, 'Injury', 13, 'venom', 120, '2d10 poison damage and 1d4 Constitution damage 📉.', 'Half damage, no score damage.', [['mat-venom', 1], ['mat-teeth', 1]], 12, '1 day', 'Snakes of the southern marshes.'],
+    ['p-dullwit', 'Dullwit powder', W, 'Inhaled', 12, 'mind', 90, '1d6 Intelligence damage 📉. At 0 Intelligence you fall unconscious.', 'Disadvantage on Intelligence checks for 1 minute.', [['mat-sap', 1], ['mat-fey-dust', 1]], 13, '1 day', 'Used by card-cheats and kidnappers.'],
+    ['p-gloomcap', 'Gloomcap spores', W, 'Inhaled', 13, 'plant', 100, '1d4 Wisdom damage 📉, and disadvantage on Perception for 8 hours.', 'Disadvantage on Perception for 1 minute.', [['mat-sap', 1], ['mat-ooze-jelly', 1]], 12, '1 day', 'A grey mushroom that grows in deep caves.'],
+    ['p-witch-mumble', "Witch's mumble", W, 'Ingested', 13, 'mind', 110, '1d6 Charisma damage 📉, and your voice cracks like an old crow for a day.', 'No effect.', [['mat-fey-dust', 1], ['mat-grave-dust', 1]], 13, '1 day', 'A favourite of jealous rivals at court.'],
+    ['p-crawling-ague', 'Crawling ague', W, 'Ingested', 14, 'rot', 200, '1 Strength damage 📉 every dawn. Repeat the save each long rest: 3 successes end the sickness (then the damage heals as normal).', 'No effect.', [['mat-grave-dust', 2], ['mat-bone', 1]], 14, '2 days', 'Spread by rats from old graveyards.'],
+    ['p-bone-thief', 'Bone-thief', W, 'Contact', 15, 'rot', 300, '1d6 Constitution damage 📉. At 0 Constitution you die.', '1 Constitution damage 📉.', [['mat-grave-dust', 2], ['mat-ectoplasm', 1]], 15, '2 days', 'Dust from wraith-haunted tombs.'],
+    ['p-deathcap', 'Deathcap stew', W, 'Ingested', 15, 'plant', 250, '4d6 poison damage, 1d4 Strength damage and 1d4 Constitution damage 📉.', 'Half damage, no score damage.', [['mat-sap', 3]], 14, '1 day', 'Looks exactly like a tasty field mushroom.'],
+    ['p-leech-moth', 'Leech-moth dust', W, 'Contact', 14, 'blood', 180, '1d4 Strength damage and 1d4 Dexterity damage 📉.', '1 Strength damage 📉.', [['mat-fey-dust', 1], ['mat-chitin', 1]], 13, '1 day', 'Wing-dust of night moths that drink blood.'],
+    ['p-mindworm', 'Mindworm eggs', W, 'Ingested', 16, 'mind', 600, '1d4 Intelligence damage 📉 every day for 5 days. A successful save on a day ends it (then the damage heals as normal).', 'No effect.', [['mat-ooze-jelly', 2], ['mat-arcane-core', 1]], 16, '3 days', 'Laid by brain-eating parasites from the Underdark.'],
 
     // ---------------- paralysing ----------------
     ['p-crawler-mucus', 'Crawler mucus', P, 'Contact', 13, 'paralytic', 200, 'Poisoned for 1 minute and paralysed while poisoned. Repeat the save at the end of each turn.', 'No effect.', [['mat-ooze-jelly', 2], ['mat-venom', 1]], 13, '1 day', 'Scraped from the tentacles of carrion crawlers.'],
@@ -77,11 +80,11 @@
     // ---------------- PERMANENT ----------------
     ['p-withering-kiss', 'Withering kiss', PERM, 'Contact', 16, 'rot', 1500, 'Your Strength score drops by 1 FOREVER (each time you fail). Your muscles shrivel.', 'No effect.', [['mat-grave-dust', 3], ['mat-ectoplasm', 2]], 17, '1 week', 'Liches use it on their enemies.', true],
     ['p-hag-cataract', "Hag's cataract", PERM, 'Contact', 15, 'fey', 1200, 'Your eyes cloud over white: blinded FOREVER.', 'Blinded for 1 hour.', [['mat-fey-dust', 2], ['mat-grave-dust', 1]], 16, '1 week', 'Sea hags blow it into sailors\' eyes.', true],
-    ['p-soul-rust', 'Soul-coin rust', PERM, 'Ingested', 17, 'infernal', 2000, 'Your Charisma score drops by 1d4 FOREVER, and you hear the whispers of trapped souls.', 'Charisma drops by 1 until a long rest.', [['hmat-soul-coin', 1], ['hmat-soul-shard', 1]], 17, '1 week', 'Scraped from old soul coins. Devils trade it.', true],
+    ['p-soul-rust', 'Soul-coin rust', PERM, 'Ingested', 17, 'infernal', 2000, 'Your Charisma score drops by 1d4 FOREVER, and you hear the whispers of trapped souls.', '1 Charisma damage 📉.', [['hmat-soul-coin', 1], ['hmat-soul-shard', 1]], 17, '1 week', 'Scraped from old soul coins. Devils trade it.', true],
     ['p-grey-years', 'Grey years', PERM, 'Inhaled', 16, 'rot', 1800, 'You age 1d10 × 5 years FOREVER. Hair turns white, skin wrinkles.', 'You age 1 year.', [['mat-grave-dust', 2], ['mat-arcane-core', 1]], 17, '2 weeks', 'A curse-dust made by necromancers.', true],
     ['p-mute-root', 'Mute-root', PERM, 'Ingested', 14, 'plant', 800, "Your voice is gone FOREVER: you can't speak or cast spells with spoken words.", 'Hoarse for 1 day.', [['mat-sap', 3], ['mat-venom', 1]], 15, '3 days', 'Used to silence a prophet or a witness for good.', true],
     ['p-lichsalt', 'Lichsalt', PERM, 'Ingested', 18, 'rot', 2500, 'Your hit point maximum drops by 2d10 FOREVER.', 'Hit point maximum drops by 2d10 until a long rest.', [['mat-grave-dust', 3], ['mat-undying-heart', 1]], 18, '2 weeks', 'White salt from the tomb of a lich.', true],
-    ['p-shatterwit', 'Shatterwit', PERM, 'Injury', 17, 'mind', 2200, 'Your Intelligence score drops by 1d4 FOREVER and you forget one language you knew.', 'Intelligence drops by 1d4 until a long rest.', [['mat-arcane-core', 2], ['mat-venom', 1]], 17, '2 weeks', 'Made from the brains of mind-flayer victims.', true],
+    ['p-shatterwit', 'Shatterwit', PERM, 'Injury', 17, 'mind', 2200, 'Your Intelligence score drops by 1d4 FOREVER and you forget one language you knew.', '1d4 Intelligence damage 📉.', [['mat-arcane-core', 2], ['mat-venom', 1]], 17, '2 weeks', 'Made from the brains of mind-flayer victims.', true],
     ['p-styx-water', 'Water of the Styx', PERM, 'Ingested', 15, 'infernal', 1000, 'You FOREVER forget the last 1d10 years of your life: friends, oaths, even spells you learned in that time.', 'You forget the last 1d4 hours.', [['hmat-abyssal-slime', 2], ['hmat-soul-shard', 1]], 15, '1 day', 'Bottled from the River Styx in Avernus.', true],
     ['p-crippler-tar', "Crippler's tar", PERM, 'Injury', 16, 'venom', 1400, 'The wounded limb withers FOREVER: speed −10 ft and Dexterity score −2.', 'Speed −10 ft for 1 day.', [['mat-venom', 2], ['mat-ooze-jelly', 2]], 16, '1 week', 'Thieves\' guilds use it to punish traitors.', true],
   ];
@@ -112,6 +115,10 @@
     recipes.push({ id: 'r-' + id, name, needs, tool, dc: cdc, time, value: { good: id }, effect: `Cures ${cures === 'all' ? 'every poison' : cures.map(f => FAMILIES[f]).join(' and ')}. Weaker: ${drawback}`, poison: true });
   });
 
+  // ability score damage: comes back 1 point per long rest on a Con save of DC 15 − points lost
+  const SCORE_RULE = '📉 Score damage: the score is lowered. After each long rest, make a Constitution save, DC 15 − the points you have lost in that score (lost 4 → DC 11). On a success you get 1 point back. Track each score separately.';
+  items.forEach(i => { if (i.poison) i.poison.scoreDmg = /damage 📉/.test(i.poison.fail + i.poison.ok); });
+  const recoverDc = lost => Math.max(1, 15 - lost);
   const byId = id => items.find(i => i.id === id);
   // which antidotes cure a poison (permanent ones: only the Elixir of Mending)
   const curesFor = p => items.filter(a => a.antidote && (p.poison.perm ? a.id === 'a-mending' : (a.antidote.cures === 'all' || a.antidote.cures.includes(p.poison.family))));
@@ -120,6 +127,6 @@
   // permanent poisons only from CR 11
   const forLoot = cr => items.filter(p => p.poison && (p.poison.perm ? cr >= 11 : p.base <= (cr + 1) * 4000));
 
-  window.POISONS = { items, recipes, byId, curesFor, curedBy, forLoot, FAMILIES, CATS };
+  window.POISONS = { SCORE_RULE, recoverDc, items, recipes, byId, curesFor, curedBy, forLoot, FAMILIES, CATS };
   if (window.MATERIALS) window.MATERIALS.recipes.push(...recipes);
 })();
