@@ -49,6 +49,13 @@
       F: ['Alba', 'Bryony', 'Cora', 'Della', 'Elowen', 'Fenna', 'Greta', 'Hester', 'Isolde', 'Juna', 'Maren', 'Nell', 'Orla', 'Petra', 'Rosalind', 'Tamsin', 'Wynne', 'Brisa'],
       surnames: ['Ashdown', 'Brightwater', 'Cobb', 'Dunmore', 'Fairweather', 'Greaves', 'Hollow', 'Marsh', 'Thorne', 'Wexley', 'Quill', 'Rookwood', 'Saltmarsh', 'Underhill'],
     },
+    // Avernus (Hell campaign): tieflings and the damned
+    infernal: {
+      races: ['Tiefling', 'Tiefling', 'Tiefling', 'Tiefling', 'Human', 'Human', 'Human', 'Dwarf', 'Half-Orc', 'Dragonborn', 'Gnome'],
+      M: ['Akmenos', 'Barakas', 'Damakos', 'Ekemon', 'Iados', 'Kairon', 'Leucis', 'Melech', 'Mordai', 'Morthos', 'Pelaios', 'Skamos', 'Therai', 'Cinder', 'Grief', 'Vigil', 'Ruin', 'Sorrow', 'Valor', 'Remorse'],
+      F: ['Akta', 'Bryseis', 'Criella', 'Damaia', 'Kallista', 'Lerissa', 'Makaria', 'Nemeia', 'Orianna', 'Phelaia', 'Rieta', 'Ember', 'Mercy', 'Penance', 'Hope', 'Solace', 'Wrath', 'Temperance', 'Ash', 'Torment'],
+      surnames: ['Ashborn', 'Chainbreaker', 'Brimstone', 'Coalheart', 'Soulbound', 'Embertongue', 'Grimbrand', 'Hellwright', 'Sulfurhand', 'Cinderfell', 'Thornmark', 'Bloodwell', 'Ironpact', 'Styxborn'],
+    },
   };
   const AGE = { Human: [16, 72], 'Half-Elf': [18, 140], Elf: [90, 600], Dwarf: [40, 280], Halfling: [18, 110], Gnome: [40, 350], 'Half-Orc': [15, 60], Tiefling: [16, 90], Dragonborn: [15, 70], Aasimar: [18, 120] };
 
@@ -71,6 +78,9 @@
     wild: ['Hermit', 'Outlaw', 'Charcoal burner', 'Hunter', 'Witch', 'Lost traveller', 'Druid', 'Trapper', 'Madwoman of the woods'],
     isles: ['Castaway', 'Hermit', 'Shipwreck survivor', 'Seal-hunter', 'Storm-priest', 'Mad cartographer', 'Isle-born fisher', 'Wrecker'],
     mountain: ['Monk', 'Pilgrim', 'Goatherd', 'Mountain guide', 'Tomb-keeper', 'Hermit', 'Shrine cook', 'Healer'],
+    hell: ['Soul-coin changer', 'Infernal engine mechanic', 'Bone-cart driver', 'Contract scribe', 'Brimstone miner', 'Imp-wrangler', 'Lemure herder', 'Styx ferry hand', 'Fire-preacher', 'Soul smuggler', 'Hellwasp keeper', 'Ash-farmer', 'Chain-smith', 'Salvager', 'Tavern keeper (serves ash-ale)'],
+    hellwar: ['Legion soldier (damned)', 'Hellnaught mechanic', 'Deserter', 'Field surgeon', 'Spear-bearer', 'Scout', 'Quartermaster', 'Recruit from Elturel', 'War-machine driver', 'Camp cook', 'Torturer'],
+    elturel: ['Hellrider', 'Priest of the Lantern', 'Refugee', 'City watch', 'Lamplighter', 'Gravedigger', 'Merchant with nothing left to sell', 'Chain-watcher', 'Orphan', 'Scribe of the lost', 'Water-rationer', 'Blacksmith'],
     village: ['Farmer', 'Fisher', 'Herder', 'Smith', 'Midwife', 'Carpenter', 'Tavern keeper', 'Miller', 'Weaver', 'Hunter'],
   };
   const KIND_BY_KEY = {
@@ -81,13 +91,16 @@
     fishbuck: 'fishing', waterhold: 'fishing', deephaven: 'fishing', jarlus: 'fishing', vilts: 'forest', mizuts: 'forest', jurija: 'forest',
     eldermere: 'forest', lidlanda: 'forest', edgeport: 'port', odeila: 'port', wolve: 'port', drangar: 'port', porssand: 'port', hafr: 'port', siglunes: 'port',
     tuvar: 'desert', jullt: 'desert', mares: 'desert', brokey: 'desert',
+    elturel: 'elturel', haruman: 'hellwar', armada: 'hellwar', arkhan: 'hellwar',
   };
   const CULTURE_BY_REGION = {
     'Northeast Frindeval — Clan Veyra': 'norse', Otherside: 'norse', 'The Fields': 'norse', 'Dead Basin': 'norse', Vinland: 'norse',
     'Falk Forests': 'norse', 'Dark Forest coast': 'norse', 'The War Front (north)': 'norse',
     'The Wastelands': 'desert', 'The Dunes (Sultanate)': 'desert',
+    'River Styx': 'infernal', 'The Ashmounts': 'infernal', 'Wastes of Avernus': 'infernal', 'Blood War Front': 'infernal',
+    'Devilspawn Prominence': 'infernal', 'Poisoned Plains': 'infernal', 'Inferno Rift': 'infernal', Badlands: 'infernal',
   };
-  const CULTURE_BY_KEY = { tavlar: 'elf', iceforge: 'dwarf' };
+  const CULTURE_BY_KEY = { tavlar: 'elf', iceforge: 'dwarf', elturel: 'western' };
 
   const LOOKS = ['has a crooked nose and a booming laugh', 'is missing two fingers', 'has ink-stained fingers', 'has a burn scar on one cheek',
     'always wears a faded blue scarf', 'is very tall and stoops through doorways', 'has bright, nervous eyes', 'is covered in flour', 'has a soldier\'s posture',
@@ -107,10 +120,12 @@
       'Hides a wolf pup that escaped the Ulfgarðr kennels.', 'Lost family to the raiders and plans revenge.'],
     desert: ['Avoids the water-tax by digging a secret well.', 'Reports gossip to the Grand Vizier\'s spies.', 'Smuggles goods for the Red Isle Corsairs.',
       'Has heard the knocking under the Step Pyramid.', 'Is a runaway from the corsair isles.', 'Loves the prince from afar and writes poems about him.'],
+    infernal: ['Signed a contract they never read — and the devil who holds it just arrived in town.', 'Sells information to the Brass Ledger.', 'Is hiding a soul coin that whispers their dead brother\'s name.',
+      'Is a Legion deserter living under a false name.', 'Knows a crack in the chains under Elturel.', 'Has a demon\'s true name written on a scrap of skin.', 'Came from Frindeval and remembers the sea.'],
     wild: ['Is slowly turning into something of the forest.', 'Knows what really lives in the red waters.', 'Has a price on their head in Kentia.'],
   };
   const ALIGN = ['Lawful Good', 'Neutral Good', 'Neutral Good', 'Chaotic Good', 'Lawful Neutral', 'True Neutral', 'True Neutral', 'True Neutral', 'Chaotic Neutral', 'Lawful Evil', 'Neutral Evil'];
-  const TRADER_JOBS = { norse: 'Travelling merchant', elf: 'Book trader', dwarf: 'Ore trader', desert: 'Caravan trader', western: 'Peddler' };
+  const TRADER_JOBS = { norse: 'Travelling merchant', elf: 'Book trader', dwarf: 'Ore trader', desert: 'Caravan trader', western: 'Peddler', infernal: 'Soul-coin trader' };
 
   // ---------- road graph (for picking trader routes) ----------
   function neighbours(roads, key) {
@@ -143,6 +158,7 @@
     desert: ['Died of thirst in a sandstorm.', 'Taken by corsairs and never seen again.', 'Died old in the shade of the palms.', 'Stung by a dune scuttler.', 'Died of the summer fever.', 'Lost with a caravan in the deep desert.', 'Died peacefully after the pilgrimage.'],
     elf: ['Faded peacefully after six centuries.', 'Died in the Holy War.', 'Sailed west and never returned.', 'Died guarding the library.'],
     dwarf: ['Killed in a tunnel collapse.', 'Died at the anvil, hammer in hand.', 'Fell in a battle under the mountain.', 'Died of the black lung.'],
+    infernal: ['Burned in the Soul Furnace.', 'Turned into a lemure.', 'Fell into the Styx and forgot themselves.', 'Killed on the Blood War Front.', 'Sold as a soul coin.', 'Torn apart by demons.'],
     western: ['Died of plague.', 'Lost at sea.', 'Died old in bed.', 'Killed by bandits on the road.', 'Died of a fever.'],
   };
   const NOBLE_HOUSES = {
@@ -209,14 +225,14 @@
         }
         const title = H && idx === 0 ? H.title(true) + ' ' : H && idx === 1 ? H.title(false) + ' ' : '';
         const name = unique(() => `${title}${idx === 0 && fatherFirst ? first : (idx === 0 ? pick(CC.M) : pick(CC.F))} ${last}`.trim());
-        const kind = KIND_BY_KEY[child.loc] || 'village';
+        const kind = KIND_BY_KEY[child.loc] || (cultureOf(child) === 'infernal' ? 'hell' : 'village');
         const occ = H ? H.occ(idx === 0) : noble ? pick(NOBLE_JOBS[cultKey] || NOBLE_JOBS.western) : pick(JOBS[kind] || JOBS.village);
         const deaths = DEATHS[cultKey] || DEATHS.western;
         const desc = dead ? `${pick(deaths)}` : `${(() => { const l = pick(LOOKS); return l[0].toUpperCase() + l.slice(1); })()}. ${pick(MANNER)}`;
         return {
           key: `anc_${child.key}_${idx ? 'm' : 'f'}`, name, race, gender: g, age: String(dead ? deathAge : age), occupation: occ,
           alignment: pick(ALIGN), status: dead ? 'Dead' : 'Alive', description: desc, notes: '',
-          loc: dead ? null : child.loc, generated: true, ancestor: true, cult: cultKey, house: idx === 0 && H ? house : null, factions: H && !dead ? [[house, idx === 0 ? 'Elder of the house' : 'Elder of the house']] : [],
+          loc: dead ? null : child.loc, generated: true, ancestor: true, ...(child.campaign ? { campaign: child.campaign } : {}), cult: cultKey, house: idx === 0 && H ? house : null, factions: H && !dead ? [[house, idx === 0 ? 'Elder of the house' : 'Elder of the house']] : [],
         };
       });
       people[1].spouse = people[0].key;
@@ -234,7 +250,8 @@
       if (mother) ensure(mother, need - 1, 0, gen + 1);
     }
     const start = W.npcs.slice(); // only people who already exist start a tree
-    start.forEach(n => { if (n.loc && locByKey[n.loc] && locByKey[n.loc].type !== 'Dungeon') ensure(n, 2, isNoble(n) ? 5 : 0, 1); });
+    const FIEND = /devil|demon|imp\b|fiend|yugoloth|hag|archdevil|lemure/i; // fiends don't have family trees
+    start.forEach(n => { if (n.loc && locByKey[n.loc] && locByKey[n.loc].type !== 'Dungeon' && !FIEND.test(n.race || '')) ensure(n, 2, isNoble(n) ? 5 : 0, 1); });
     return added.length;
   };
 
@@ -244,17 +261,17 @@
     const count = {};
     W.npcs.forEach(n => { count[n.loc] = (count[n.loc] || 0) + 1; });
     const usedNames = new Set(W.npcs.map(x => x.name));
-    const loners = new Set(['wild', 'raiders', 'isles', 'mountain', 'temple', 'falconry']);
+    const loners = new Set(['wild', 'raiders', 'isles', 'mountain', 'temple', 'falconry', 'hellwar']);
     const noTraders = new Set(['raidercoves', 'falconisle', 'darkforest', 'isles', 'elbrus', 'steppyramid', 'titansgate', 'amkor']);
     for (const L of W.locations) {
-      if (L.type === 'Dungeon') continue; // nobody lives in the Vestige dungeons
+      if (L.type === 'Dungeon' || L.noVillagers) continue; // nobody lives in the Vestige dungeons, lairs or wild places of Hell
       const need = perPlace - (count[L.key] || 0);
       if (need <= 0) continue;
       const r = mulberry32(hash('frindeval:' + L.key));
       const pick = a => a[Math.floor(r() * a.length)];
       const cultureKey = CULTURE_BY_KEY[L.key] || CULTURE_BY_REGION[L.region] || 'western';
       const C = CULTURES[cultureKey];
-      const kind = KIND_BY_KEY[L.key] || (L.type === 'Village' ? 'village' : 'city');
+      const kind = KIND_BY_KEY[L.key] || (cultureKey === 'infernal' ? 'hell' : L.type === 'Village' ? 'village' : 'city');
       const used = new Set();
       const firstName = g => { let n, tries = 0; do { n = pick(C[g === 'Male' ? 'M' : 'F']); } while (used.has(n) && ++tries < 20); used.add(n); return n; };
       const ageOf = (race, lo, hi) => { const [a, b] = AGE[race] || AGE.Human; lo = Math.max(a, lo ?? a); hi = Math.min(b, hi ?? b); return Math.round(lo + r() * Math.max(1, hi - lo)); };
@@ -265,7 +282,7 @@
       let n = 0;
       // make sure no two people in the world share a full name
       const unique = (make) => { let nm = make(), tries = 0; while (usedNames.has(nm) && tries++ < 30) nm = make(); usedNames.add(nm); return nm; };
-      const add = o => { const key = `gen_${L.key}_${n++}`; W.npcs.push({ key, loc: L.key, generated: true, alignment: pick(ALIGN), description: desc(), notes: secret(), ...o }); made.push(key); return key; };
+      const add = o => { const key = `gen_${L.key}_${n++}`; W.npcs.push({ key, loc: L.key, generated: true, ...(L.campaign ? { campaign: L.campaign } : {}), alignment: pick(ALIGN), description: desc(), notes: secret(), ...o }); made.push(key); return key; };
 
       // 1–2 families first (parents + children), then single people
       const families = loners.has(kind) ? 0 : need >= 6 ? 2 : need >= 3 ? 1 : 0;
