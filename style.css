@@ -385,3 +385,7 @@ body.locked .search-btn { display: none !important; }
 .sanswer { margin-top: 10px; border-color: var(--gold-dim); }
 .search-btn { flex: 0 0 auto; }
 @media (max-width: 800px) { .search-btn .tl { display: none; } .search-modal { padding: 8px; } .sresults { max-height: 65vh; } }
+
+/* ---------- campaigns (Frindeval / Avernus) and Hell tags ---------- */
+.camp-seg .btn[data-camp="Avernus"].on { background: linear-gradient(180deg, #7a1d14, #4d100b); border-color: #c0392b; color: #ffd9c9; }
+.tag-badge { margin: 0 4px 4px 0; }

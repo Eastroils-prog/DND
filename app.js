@@ -33,9 +33,9 @@
   const opts = (list, cur) => list.map(v => `<option ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join('');
 
   let toastTimer;
-  function toast(msg) {
+  function toast(msg, ms) {
     const t = $('#toast'); t.textContent = msg; t.classList.add('show');
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms || 2600);
   }
   window.toast = toast;
 
@@ -48,15 +48,15 @@
     if (window.FRINDEVAL_ANCESTORS) window.FRINDEVAL_ANCESTORS(W);   // parents & grandparents for all, 5 generations for nobles
     const world = { version: 3, frindeval: WORLD_VERSION, locations: [], factions: [], npcs: [], maps: [], roads: [], monsters: [], sim: { day: 0, log: [] } };
     const id = {};
-    world.maps = W.maps.map(m => ({ id: m.id, name: m.name, src: m.src, hidden: !!m.hidden, pins: {} }));
+    world.maps = W.maps.map(m => ({ id: m.id, name: m.name, src: m.src, hidden: !!m.hidden, pins: {}, ...(m.campaign ? { campaign: m.campaign } : {}) }));
     world.locations = W.locations.map(l => {
       const L = { id: (id['L:' + l.key] = uid()), name: l.name, type: l.type, region: l.region, notes: l.notes || '',
-        priceMod: l.priceMod || 1, warExposure: l.warExposure || 1, hidden: !!l.hidden };
+        priceMod: l.priceMod || 1, warExposure: l.warExposure || 1, hidden: !!l.hidden, ...(l.campaign ? { campaign: l.campaign } : {}) };
       for (const [mid, xy] of Object.entries(l.pins || {})) { const m = world.maps.find(x => x.id === mid); if (m) m.pins[L.id] = xy; }
       return L;
     });
     world.factions = W.factions.map(f => ({ id: (id['F:' + f.key] = uid()), name: f.name, type: f.type, color: f.color,
-      hqId: id['L:' + f.hq] || null, goals: f.goals || '', notes: f.notes || '', public: !!f.public }));
+      hqId: id['L:' + f.hq] || null, goals: f.goals || '', notes: f.notes || '', public: !!f.public, ...(f.campaign ? { campaign: f.campaign } : {}) }));
     W.npcs.forEach(n => { id['N:' + n.key] = uid(); });
     world.npcs = W.npcs.map(n => ({
       id: id['N:' + n.key], name: n.name, race: n.race || '', gender: n.gender || '', age: n.age || '', occupation: n.occupation || '',
@@ -64,7 +64,7 @@
       locationId: id['L:' + n.loc] || null, known: !!n.known, portrait: '',
       parents: (n.parents || []).map(k => id['N:' + k]).filter(Boolean), spouses: [], siblings: [], bonds: [],
       factions: (n.factions || []).map(([k, rank]) => ({ id: id['F:' + k], rank })).filter(f => f.id),
-      ...(n.generated ? { generated: true } : {}), ...(n.ancestor ? { ancestor: true } : {}),
+      ...(n.generated ? { generated: true } : {}), ...(n.ancestor ? { ancestor: true } : {}), ...(n.campaign ? { campaign: n.campaign } : {}),
     }));
     world.roads = (W.roads || []).map(([a, b, d]) => [id['L:' + a], id['L:' + b], d]).filter(r => r[0] && r[1]);
     // travellers: some start at home, some already on the road
@@ -103,8 +103,15 @@
     npcs: ['Old Durgan Ironfoot', 'Brom Ironfoot', 'Hilda Ironfoot', 'Torin Ironfoot', 'Mara Ironfoot', 'Elsa Brightwater', 'Lord Aldric Vex'],
     factions: ['The Iron Brotherhood', "The Queen's Eyes", 'Saltmere Trading Company'],
   };
-  const WORLD_VERSION = 3;
-  let migratedToFrindeval = false;
+  const WORLD_VERSION = 4; // v4: the Avernus (Hell) campaign
+  // Only the Avernus part of the starting world — used to add Hell to a world that already has Frindeval.
+  function avernusPart(W) {
+    const A = c => c && c.campaign === 'Avernus';
+    const locs = new Set(W.locations.filter(A).map(l => l.id));
+    return { ...W, locations: W.locations.filter(A), factions: W.factions.filter(A), npcs: W.npcs.filter(A), maps: W.maps.filter(A),
+      roads: W.roads.filter(r => locs.has(r[0]) && locs.has(r[1])) };
+  }
+  let migratedToFrindeval = false, migrateMsg = '';
   function removeOldExample(s) {
     const oldL = new Set(s.locations.filter(l => OLD_EXAMPLE.locations.includes(l.name)).map(l => l.id));
     const oldN = new Set(s.npcs.filter(n => OLD_EXAMPLE.npcs.includes(n.name)).map(n => n.id));
@@ -206,7 +213,9 @@
       if (!t || !Array.isArray(t.route) || t.route.length < 2) { delete n.travel; return; }
       if (t.road && !(t.road.from && t.road.to && t.road.left >= 0)) t.road = null;
     });
-    if ((s.frindeval || 0) < WORLD_VERSION) { removeOldExample(s); mergeWorld(s, buildFrindeval()); }
+    const v = s.frindeval || 0;
+    if (v < 3) { removeOldExample(s); mergeWorld(s, buildFrindeval()); }
+    else if (v < WORLD_VERSION) { mergeWorld(s, avernusPart(buildFrindeval())); migrateMsg = '🔥 New: the Avernus (Hell) campaign was added — map, places and NPCs. Switch with 🌍 / 🔥 in the NPC list.'; }
     return s;
   }
   function load() {
@@ -235,12 +244,22 @@
   if (migratedToFrindeval) {
     migratedToFrindeval = false;
     if (window.Cloud) window.Cloud.changed(); // upload the new world next time you're logged in
-    setTimeout(() => toast('🗺 Welcome to Frindeval! The old example towns were replaced with your world.'), 400);
+    const msg = migrateMsg || '🗺 Welcome to Frindeval! The old example towns were replaced with your world.'; migrateMsg = '';
+    setTimeout(() => toast(msg, 8000), 400);
   }
 
   const npc = id => state.npcs.find(n => n.id === id);
   const loc = id => state.locations.find(l => l.id === id);
   const byName = (a, b) => a.name.localeCompare(b.name);
+  // ---------- campaigns: Frindeval and Avernus (Hell) are kept apart ----------
+  const CAMPS = [['Frindeval', '🌍 Frindeval'], ['Avernus', '🔥 Avernus']];
+  const campOfLoc = L => (L && L.campaign) || 'Frindeval';
+  const campOfNpc = n => { const L = loc(n.locationId); return L ? campOfLoc(L) : (n.campaign || 'Frindeval'); };
+  const inCamp = c => ui.camp === 'all' || c === ui.camp;
+  function setCamp(c) { ui.camp = c; try { localStorage.setItem('wk-camp', c); } catch (e) { /* ignore */ } }
+  const campSeg = () => `<div class="seg camp-seg" role="tablist">${CAMPS.concat([['all', '🗂 Both']]).map(([v, l]) =>
+    `<button class="btn small ${ui.camp === v ? 'on' : ''}" data-camp="${v}">${l}</button>`).join('')}</div>`;
+  const wireCamp = (root, redraw) => root.querySelectorAll('[data-camp]').forEach(b => b.onclick = () => { setCamp(b.dataset.camp); ui.locFilter = ''; redraw(); });
   const childrenOf = id => state.npcs.filter(n => n.parents.includes(id));
   function siblingsOf(id) {
     const me = npc(id); if (!me) return [];
@@ -366,7 +385,7 @@
   }
 
   // ---------- routing (tabs) ----------
-  const ui = { who: '', routeDraft: [], npcId: null, editing: false, search: '', locFilter: '', treeId: null, editLocId: null, editFacId: null, facId: null };
+  const ui = { camp: (() => { try { return localStorage.getItem('wk-camp') || 'Frindeval'; } catch (e) { return 'Frindeval'; } })(), who: '', routeDraft: [], npcId: null, editing: false, search: '', locFilter: '', treeId: null, editLocId: null, editFacId: null, facId: null };
   function route() {
     const g = gateState(); lastGate = g;
     if (g === 'player') { location.replace('player.html'); return; }
@@ -397,16 +416,17 @@
             <button class="btn small" id="aiNpc" title="Describe an NPC and let the AI write it">🤖 AI NPC</button>
           </div>
           ${gateState() === 'admin' ? `<button class="btn small" id="inboxBtn" style="width:100%;margin-top:8px">${inboxLabel()}</button>` : ''}
-          <div class="seg" role="tablist" style="margin-top:8px">
+          <div style="margin-top:8px">${campSeg()}</div>
+          <div class="seg" role="tablist" style="margin-top:6px">
             <button class="btn small ${ui.who !== 'shown' ? 'on' : ''}" data-seg="">👥 All</button>
-            <button class="btn small ${ui.who === 'shown' ? 'on' : ''}" data-seg="shown">👁 Shown to players (${state.npcs.filter(n => n.known && !n.ancestor).length})</button>
+            <button class="btn small ${ui.who === 'shown' ? 'on' : ''}" data-seg="shown">👁 Shown to players (${state.npcs.filter(n => n.known && !n.ancestor && inCamp(campOfNpc(n))).length})</button>
           </div>
           <div class="stack" style="margin-top:12px">
             <input id="npcSearch" placeholder="🔍 Search name, job, race…" value="${esc(ui.search)}">
             <select id="npcWho">${[['', '👥 Everyone (living world)'], ['shown', '👁 Shown to players'], ['main', '⭐ Main characters'], ['villagers', '🏡 Villagers'], ['travel', '🐎 Travellers'], ['road', '🛤 On the road now'], ['ancestors', '📜 Ancestors (family trees)'], ['all', '🗂 Absolutely everyone']]
               .map(([v, l]) => `<option value="${v}" ${ui.who === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
             <select id="npcLoc"><option value="">📍 All locations</option><option value="__none" ${ui.locFilter === '__none' ? 'selected' : ''}>Unknown / wandering</option>
-              ${[...state.locations].sort(byName).map(l => `<option value="${l.id}" ${ui.locFilter === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select>
+              ${state.locations.filter(l => inCamp(campOfLoc(l))).sort(byName).map(l => `<option value="${l.id}" ${ui.locFilter === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select>
           </div>
           <ul class="item-list" id="npcList"></ul>
         </aside>
@@ -419,6 +439,7 @@
     $('#npcLoc').onchange = e => { ui.locFilter = e.target.value; renderNpcList(); };
     $('#npcWho').onchange = e => { ui.who = e.target.value; renderNpcs($('#app')); };
     document.querySelectorAll('[data-seg]').forEach(b => b.onclick = () => { ui.who = b.dataset.seg; renderNpcs($('#app')); });
+    wireCamp(app, () => renderNpcs($('#app')));
     $('#npcBack').onclick = () => { ui.npcId = null; ui.editing = false; ui.draft = null; setDetail(false); renderNpcList(); window.scrollTo(0, 0); };
     const ib = $('#inboxBtn'); if (ib) ib.onclick = () => { ui.npcId = null; ui.editing = false; renderNpcList(); renderPlayerInbox(); loadPlayerNpcs().then(renderPlayerInbox); };
     renderNpcList(); renderNpcDetail();
@@ -426,7 +447,7 @@
 
   function renderNpcList() {
     const q = ui.search.trim().toLowerCase();
-    const list = state.npcs.filter(n =>
+    const list = state.npcs.filter(n => inCamp(campOfNpc(n)) &&
       (!q || [n.name, n.occupation, n.race].some(v => (v || '').toLowerCase().includes(q))) &&
       (!ui.locFilter || (ui.locFilter === '__none' ? !loc(n.locationId) : n.locationId === ui.locFilter)) &&
       (ui.who === 'all' || (ui.who === 'ancestors' ? n.ancestor : !n.ancestor && (!ui.who || (ui.who === 'shown' ? n.known : ui.who === 'main' ? !n.generated : ui.who === 'villagers' ? n.generated : ui.who === 'travel' ? !!n.travel : !!(n.travel && n.travel.road)))))
@@ -626,6 +647,7 @@
       if (!f.name) return toast('Your NPC needs a name!');
       f.locationId = f.locationId || null;
       f.known = e.target.known.checked;
+      { const L = loc(f.locationId); f.campaign = L ? (L.campaign || '') : ui.camp === 'Avernus' ? 'Avernus' : ui.camp === 'Frindeval' ? '' : ((npc(ui.npcId) || {}).campaign || ''); }
       if (isNew) {
         const created = { id: uid(), parents: [], spouses: [], siblings: [], bonds: [], factions: [], portrait: '', ...f };
         state.npcs.push(created); ui.npcId = created.id;
@@ -645,7 +667,7 @@
   function renderLocations(app) {
     const editing = ui.editLocId ? loc(ui.editLocId) : null;
     const l = editing || { name: '', type: 'Village', region: '', notes: '', priceMod: 1, warExposure: 1 };
-    const unplaced = state.npcs.filter(n => !loc(n.locationId) && !n.ancestor && n.status !== 'Dead' && !(n.travel && n.travel.road));
+    const unplaced = state.npcs.filter(n => !loc(n.locationId) && !n.ancestor && n.status !== 'Dead' && !(n.travel && n.travel.road) && inCamp(campOfNpc(n)));
     app.innerHTML = `
       <div class="panel">
         <h2>${editing ? '✏️ Edit ' + esc(editing.name) : '🏰 Add a location'}</h2>
@@ -656,6 +678,7 @@
             <div><label>Region / inside of</label><input name="region" maxlength="80" value="${esc(l.region)}" placeholder="e.g. Sword Coast"></div>
             <div><label>💰 Price level here</label><select name="priceMod">${numOpts(PRICE_LEVELS, l.priceMod)}</select></div>
             <div><label>⚔️ How close is the war?</label><select name="warExposure">${numOpts(EXPOSURE, l.warExposure)}</select></div>
+            <div><label>🗂 Campaign</label><select name="campaign">${CAMPS.map(([v, t]) => `<option value="${v === 'Frindeval' ? '' : v}" ${(editing ? campOfLoc(l) : (ui.camp === 'all' ? 'Frindeval' : ui.camp)) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
           </div>
           <div><label>Notes</label><textarea name="notes" maxlength="4000" style="min-height:60px">${esc(l.notes)}</textarea></div>
           <label class="check"><input type="checkbox" name="hidden" ${l.hidden ? 'checked' : ''}> 🙈 Secret place (hide from the player view)</label>
@@ -665,8 +688,9 @@
           </div>
         </form>
       </div>
+      <div style="margin:0 0 12px">${campSeg()}</div>
       <div class="loc-grid">
-        ${[...state.locations].sort(byName).map(L => {
+        ${state.locations.filter(L => inCamp(campOfLoc(L))).sort(byName).map(L => {
           const people = state.npcs.filter(n => n.locationId === L.id).sort(byName);
           return `<div class="panel loc-card">
             <h3>${esc(L.name)}</h3>
@@ -706,6 +730,7 @@
       ui.editLocId = null; save(); renderLocations(app);
     };
     const c = $('#cancelLoc'); if (c) c.onclick = () => { ui.editLocId = null; renderLocations(app); };
+    wireCamp(app, () => renderLocations(app));
     app.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { ui.editLocId = b.dataset.edit; renderLocations(app); window.scrollTo({ top: 0, behavior: 'smooth' }); });
     app.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
       const L = loc(b.dataset.del), count = state.npcs.filter(n => n.locationId === L.id).length;
@@ -720,7 +745,7 @@
     app.querySelectorAll('[data-prices]').forEach(b => b.onclick = () => { window.Market.setCity(b.dataset.prices); go('market'); });
     app.querySelectorAll('[data-showmap]').forEach(b => b.onclick = () => showOnMap(b.dataset.showmap));
     wireEnemyChips(app);
-    app.querySelectorAll('[data-allat]').forEach(a => a.onclick = e => { e.preventDefault(); ui.locFilter = a.dataset.allat; ui.who = ''; ui.search = ''; ui.npcId = null; go('npcs'); });
+    app.querySelectorAll('[data-allat]').forEach(a => a.onclick = e => { e.preventDefault(); ui.locFilter = a.dataset.allat; setCamp(campOfLoc(loc(a.dataset.allat))); ui.who = ''; ui.search = ''; ui.npcId = null; go('npcs'); });
     app.querySelectorAll('[data-print]').forEach(b => b.onclick = () => {
       const people = state.npcs.filter(n => n.locationId === b.dataset.print).sort(byName);
       printNpcs(people, confirm('Include secret DM notes?\n\nOK = DM copy (with secrets)\nCancel = player copy'));
@@ -826,6 +851,7 @@
     Investigation: 'INT', Medicine: 'WIS', Nature: 'INT', Perception: 'WIS', Performance: 'CHA', Persuasion: 'CHA', Religion: 'INT', 'Sleight of Hand': 'DEX', Stealth: 'DEX', Survival: 'WIS' };
   const modOf = s => Math.floor((Number(s) - 10) / 2);
   const sgn = n => (n >= 0 ? '+' : '−') + Math.abs(n);
+  const isHell = m => (m.tags || []).some(t => /^hell monster$/i.test(t));
   const allMonsters = () => (window.BESTIARY || []).concat(state.monsters || []);
   const monster = id => allMonsters().find(m => m.id === id);
   const sameName = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
@@ -914,7 +940,7 @@
     const types = [...new Set(mons.map(m => (m.type || '').split(' ')[0]))].sort();
     const list = mons.filter(m => (!q || m.name.toLowerCase().includes(q) || (m.habitats || []).join(' ').toLowerCase().includes(q))
       && (!ui.mType || (m.type || '').startsWith(ui.mType))
-      && (!ui.mGroup || (ui.mGroup === 'dungeon' ? !!m.dungeon : ui.mGroup === 'regional' ? !m.dungeon && !m.custom : !!m.custom)))
+      && (!ui.mGroup || (ui.mGroup === 'dungeon' ? !!m.dungeon : ui.mGroup === 'hell' ? isHell(m) : ui.mGroup === 'regional' ? !m.dungeon && !m.custom && !isHell(m) : !!m.custom)))
       .sort((a, b) => crNum(a.cr) - crNum(b.cr) || a.name.localeCompare(b.name));
     app.innerHTML = `
       <div class="split">
@@ -924,13 +950,13 @@
           <div class="stack" style="margin-top:12px">
             <input id="mSearch" placeholder="🔍 Search name or place…" value="${esc(ui.mSearch || '')}">
             <div class="row">
-              <select id="mGroup">${[['', 'All creatures'], ['regional', '🗺 Regional enemies'], ['dungeon', '⚱️ Vestige dungeons'], ['custom', '✏️ Your creatures']].map(([v, l]) => `<option value="${v}" ${ui.mGroup === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+              <select id="mGroup">${[['', 'All creatures'], ['regional', '🗺 Regional enemies'], ['dungeon', '⚱️ Vestige dungeons'], ['hell', `🔥 Hell monsters (${mons.filter(isHell).length})`], ['custom', '✏️ Your creatures']].map(([v, l]) => `<option value="${v}" ${ui.mGroup === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
               <select id="mType"><option value="">All types</option>${types.map(t => `<option ${ui.mType === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
             </div>
           </div>
           <ul class="item-list" id="mList">${list.map(m => `<li data-mid="${esc(m.id)}" class="${m.id === ui.monsterId ? 'sel' : ''}">
             <div>${m.boss ? '💀 ' : ''}${esc(m.name)} <span class="badge">CR ${esc(m.cr)}</span></div>
-            <div class="sub">${esc(m.size || '')} ${esc(m.type || '')}${m.dungeon ? ' · ⚱️ ' + esc(m.dungeon) : ''}${m.custom ? ' · ✏️ yours' : ''}</div></li>`).join('') || '<li class="muted">No creatures found.</li>'}</ul>
+            <div class="sub">${esc(m.size || '')} ${esc(m.type || '')}${m.dungeon ? ' · ⚱️ ' + esc(m.dungeon) : ''}${isHell(m) ? ' · 🔥 Hell monster' : ''}${m.custom ? ' · ✏️ yours' : ''}</div></li>`).join('') || '<li class="muted">No creatures found.</li>'}</ul>
         </aside>
         <div class="detail-col"><button class="btn mobile-back" id="mBack">← All creatures</button><section id="mDetail"></section></div>
       </div>`;
@@ -958,6 +984,7 @@
       <div class="bestiary-detail">
         ${statBlockHtml(m)}
         <div class="panel stack sb-side">
+          ${(m.tags || []).length ? `<div>${m.tags.map(t => `<span class="badge tag-badge">${/hell/i.test(t) ? '🔥 ' : '🏷 '}${esc(t)}</span>`).join(' ')}</div>` : ''}
           ${m.lore ? `<div><h3>📖 Lore</h3><p class="small prewrap">${esc(m.lore)}</p></div>` : ''}
           <div><h3>📍 Where to meet it</h3>
             <div class="small muted" style="margin-bottom:6px">${esc((m.habitats || []).join(', ') || 'Nowhere set yet')}</div>
@@ -1019,6 +1046,7 @@
           <div><label>Senses</label><input name="senses" value="${esc(m.senses || '')}" placeholder="darkvision 60 ft."></div>
           <div><label>Languages</label><input name="lang" value="${esc(m.lang || '')}"></div>
         </div>
+        <div><label>🏷 Tags (comma separated, e.g. Hell monster)</label><input name="tags" value="${esc((m.tags || []).join(', '))}"></div>
         <div><label>📍 Where it lives (places or regions, comma separated)</label><input name="habitats" list="habList" value="${esc((m.habitats || []).join(', '))}">
           <datalist id="habList">${regions.concat(state.locations.map(l => l.name)).map(x => `<option value="${esc(x)}">`).join('')}</datalist>
           <div class="small muted">Regions: ${esc(regions.join(' · '))}</div></div>
@@ -1048,7 +1076,7 @@
         saves: split(v('saves')).map(s => s.toUpperCase().slice(0, 3)).filter(s => ABIL.includes(s)),
         skills: split(v('skills')).map(s => { const exp = s.endsWith('*'); const nm = s.replace('*', '').trim(); const k = Object.keys(SKILL_ABIL).find(x => sameName(x, nm)); return k ? (exp ? [k, SKILL_ABIL[k], 2] : [k, SKILL_ABIL[k]]) : null; }).filter(Boolean),
         vuln: v('vuln'), res: v('res'), imm: v('imm'), cimm: v('cimm'), senses: v('senses'), lang: v('lang'),
-        habitats: split(v('habitats')), lore: v('lore'),
+        habitats: split(v('habitats')), tags: split(v('tags')), lore: v('lore'),
         traits: textToList(v('traits')), actions: textToList(v('actions')), bonus: textToList(v('bonus')), reactions: textToList(v('reactions')),
         legendary: v('legendary') ? { intro: "The creature can take 3 legendary actions, choosing from the options below. Only one legendary action option can be used at a time and only at the end of another creature's turn. It regains spent legendary actions at the start of its turn.", actions: textToList(v('legendary')) } : null,
         custom: true,
@@ -1290,8 +1318,8 @@
         text: `${v.lore}\nHidden in: ${v.place}. ${v.dungeon}` }));
     }
     allMonsters().forEach(m => { const { hp } = monsterMath(m);
-      docs.push({ id: 'c:' + m.id, type: 'creature', icon: m.boss ? '💀' : '🐉', title: m.name, sub: `CR ${m.cr} · ${m.size} ${m.type}${m.dungeon ? ' · ⚱️ ' + m.dungeon : ''}`,
-        text: [`AC ${m.ac}, HP ${hp}, speed ${m.speed}.`, 'Lives in: ' + (m.habitats || []).join(', '), m.lore,
+      docs.push({ id: 'c:' + m.id, type: 'creature', icon: m.boss ? '💀' : isHell(m) ? '🔥' : '🐉', title: m.name, sub: `CR ${m.cr} · ${m.size} ${m.type}${m.dungeon ? ' · ⚱️ ' + m.dungeon : ''}${isHell(m) ? ' · Hell monster' : ''}`,
+        text: [`AC ${m.ac}, HP ${hp}, speed ${m.speed}.`, (m.tags || []).length ? 'Tags: ' + m.tags.join(', ') : '', 'Lives in: ' + (m.habitats || []).join(', '), m.lore,
           'Traits: ' + (m.traits || []).map(t => t[0]).join(', '), 'Actions: ' + (m.actions || []).map(t => t[0]).join(', '),
           m.legendary ? 'Has legendary actions.' : '', m.res ? 'Resists: ' + m.res : '', m.imm ? 'Immune: ' + m.imm : ''].filter(Boolean).join('\n') }); });
     (ui.playerNpcs || []).forEach(p => docs.push({ id: 'p:' + p.id, type: 'note', icon: '📝', title: p.name, sub: `added by ${p.author_name || 'a player'}`,
@@ -1300,7 +1328,7 @@
   }
   function openSearchResult(d) {
     const [kind, ...rest] = d.id.split(':'), id = rest.join(':');
-    if (kind === 'n') { ui.npcId = id; ui.editing = false; ui.who = npc(id) && npc(id).ancestor ? 'ancestors' : ''; ui.search = ''; ui.locFilter = ''; go('npcs'); }
+    if (kind === 'n') { if (npc(id)) setCamp(campOfNpc(npc(id))); ui.npcId = id; ui.editing = false; ui.who = npc(id) && npc(id).ancestor ? 'ancestors' : ''; ui.search = ''; ui.locFilter = ''; go('npcs'); }
     else if (kind === 'l') { if (!showOnMap(id)) { go('locations'); setTimeout(() => { const h = [...document.querySelectorAll('.loc-card h3')].find(x => x.textContent === d.title); if (h) h.scrollIntoView({ block: 'center' }); }, 50); } }
     else if (kind === 'f') { ui.facId = id; go('factions'); }
     else if (kind === 'm') { ui.mapId = id; ui.pinSel = null; go('maps'); }
@@ -1537,7 +1565,7 @@
     $('#pinClose').onclick = () => { ui.pinSel = null; renderMaps($('#app')); };
     wireEnemyChips(box);
     box.querySelectorAll('[data-goto]').forEach(a => a.onclick = e => { e.preventDefault(); ui.npcId = a.dataset.goto; ui.editing = false; go('npcs'); });
-    $('#pinNewNpc').onclick = () => { ui.npcId = null; ui.draft = null; ui.locFilter = L.id; ui.editing = true; go('npcs'); };
+    $('#pinNewNpc').onclick = () => { ui.npcId = null; ui.draft = null; ui.locFilter = L.id; setCamp(campOfLoc(L)); ui.editing = true; go('npcs'); };
     $('#pinPrices').onclick = () => { window.Market.setCity(L.id); go('market'); };
     $('#pinMove').onclick = () => { ui.pinLoc = L.id; renderMaps($('#app')); };
     $('#pinRemove').onclick = () => { delete m.pins[L.id]; ui.pinSel = null; save(); renderMaps($('#app')); };
@@ -1966,7 +1994,7 @@
     }
     const d = { ...data }; delete d.market;
     state = normalize(d); loadFailed = false; saveLocal();
-    if (migratedToFrindeval) { migratedToFrindeval = false; save(); }
+    if (migratedToFrindeval) { migratedToFrindeval = false; save(); if (migrateMsg) { const m = migrateMsg; migrateMsg = ''; setTimeout(() => toast(m, 8000), 1500); } }
     if (!ui.editing) route();
   }
 
