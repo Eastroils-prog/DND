@@ -56,10 +56,16 @@
     { id: 'lamp-oil', name: 'Lamp oil', unit: 'per flask', cat: 'Goods & Mounts', base: 10, war: 1.6, lag: 5, vol: 0.018, season: 0.1, phase: 3.1 },
     { id: 'cloth', name: 'Cloth, common', unit: 'per yard', cat: 'Goods & Mounts', base: 10, war: 1.3, lag: 9, vol: 0.012 },
   ];
+  // monster materials (materials.js) are sold here too, in their own sections
+  if (window.MATERIALS) ITEMS.push(...window.MATERIALS.items);
+  const MAT_CATS = window.MATERIALS ? window.MATERIALS.CATS : [];
+  // which market page an item belongs on: trade goods, 🧪 monster materials or 🔥 Hell materials
+  const viewOf = i => i.cat === MAT_CATS[0] ? 'materials' : i.cat === MAT_CATS[1] ? 'hell' : 'goods';
   const allItems = () => ITEMS.concat(ms.customItems || []);           // every item (history is made for all of them)
   const isHidden = id => (ms.hiddenItems || []).includes(id);
   const visibleItems = () => allItems().filter(i => !isHidden(i.id));   // what the market shows (deleted items left out)
-  const cats = () => ['All', ...new Set(visibleItems().map(i => i.cat))];
+  const viewItems = () => visibleItems().filter(i => viewOf(i) === (mview === 'magic' ? 'goods' : mview));
+  const cats = () => ['All', ...new Set(viewItems().map(i => i.cat))];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // choices for the "add your own item" form
   const WAR_CHOICES = [[0.7, 'Gets much cheaper'], [0.85, 'Gets a bit cheaper'], [1, 'No change'], [1.3, 'A bit more expensive'],
@@ -167,7 +173,7 @@
         const season = it.season ? it.season * Math.sin(2 * Math.PI * d / 365 + (it.phase || 0)) : 0;
         const inflation = 0.03 * d / 365;               // 3% a year
         const harvest = it.harvest ? 0.28 * bump(d, 330, 35) : 0; // bad harvest ~13 months ago
-        const lv = levels[d];
+        const lv = viewOf(it) === 'hell' ? 0 : levels[d]; // Avernus doesn't care about Frindeval's war
         e += (Math.log(it.war) * lv - e) / (it.lag || 5);
         const target = logBase + season + inflation + harvest + e;
         const volMult = 1 + 1.5 * Math.min(1, lv);
@@ -194,8 +200,9 @@
     for (const it of allItems()) {
       const o = live[it.id] || 0;
       // tiny wobble; during war prices drift upward a little through the day
-      const drift = (it.war > 1 ? 0.0006 : -0.0003) * lv;
-      live[it.id] = o * 0.97 + drift + it.vol * 0.12 * (1 + lv) * gauss(liveRand);
+      const l = viewOf(it) === 'hell' ? 0 : lv;
+      const drift = (it.war > 1 ? 0.0006 : -0.0003) * l;
+      live[it.id] = o * 0.97 + drift + it.vol * 0.12 * (1 + l) * gauss(liveRand);
     }
   }
 
@@ -401,7 +408,10 @@
       <div class="cat-chips view-tabs">
         <button class="btn ${mview === 'goods' ? 'on' : ''}" data-view="goods">📈 Trade goods</button>
         <button class="btn ${mview === 'magic' ? 'on' : ''}" data-view="magic">🔮 Magic items</button>
+        ${MAT_CATS.length ? `<button class="btn ${mview === 'materials' ? 'on' : ''}" data-view="materials">🧪 Monster materials</button>
+        <button class="btn ${mview === 'hell' ? 'on' : ''} hell-tab" data-view="hell">🔥 Hell market</button>` : ''}
       </div>
+      ${mview === 'hell' ? '<div class="small muted hell-note">🔥 The market of Avernus. Prices here follow the soul-coin trade, not the war in Frindeval. Pick a Hell city (e.g. City of Stygia) above for local prices.</div>' : ''}
       <div id="magicView" ${mview === 'magic' ? '' : 'hidden'}></div>
       <div id="goodsView" ${mview === 'magic' ? 'hidden' : ''}>
       <div class="panel chart-panel" id="chartPanel"></div>
@@ -414,8 +424,8 @@
           <div class="market-grid" id="mgrid"></div>
         </div>
         <aside class="panel">
-          <h3>📜 Town crier</h3>
-          <ul class="news">${headlines().map(h => `<li>${h}</li>`).join('')}</ul>
+          ${mview === 'materials' || mview === 'hell' ? `<h3>⚒️ What can be crafted</h3><div id="craftList">${craftHtml()}</div>` : `<h3>📜 Town crier</h3>
+          <ul class="news">${headlines().map(h => `<li>${h}</li>`).join('')}</ul>`}
           <p class="small muted" style="margin-top:12px">Prices are in gold (gp), silver (sp) and copper (cp).
           ▲ red = more expensive, ▼ green = cheaper. Hover the big chart to see the price on any day.</p>
           ${readOnly ? '' : `<hr style="border-color:var(--line);margin:16px 0">
@@ -441,7 +451,8 @@
         </aside>
       </div>
       </div>`;
-    root.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { mview = b.dataset.view; render(root); });
+    root.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { mview = b.dataset.view; cat = 'All'; render(root); });
+    root.querySelectorAll('[data-mat]').forEach(a => a.onclick = e => { e.preventDefault(); selected = a.dataset.mat; cat = 'All'; renderChartPanel(); renderGrid(); root.querySelector('#chartPanel').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     if (mview === 'magic') renderMagic();
     root.querySelector('#citySel').onchange = e => {
       ms.cityId = e.target.value || null; saveM(); for (const k in live) live[k] = 0; render(root);
@@ -489,7 +500,7 @@
 
   function renderChartPanel() {
     const panel = root.querySelector('#chartPanel'); if (!panel) return;
-    const vis = visibleItems();
+    const vis = viewItems();
     if (!vis.length) {
       panel.innerHTML = '<div class="empty">🧺 The market is empty. Add your own item, or restore deleted ones.</div>';
       return;
@@ -535,7 +546,9 @@
         <div class="stat"><div class="k">Lowest in this period</div><div class="v">${formatCoins(Math.min(...shown))}</div></div>
         <div class="stat"><div class="k">Highest in this period</div><div class="v">${formatCoins(Math.max(...shown))}</div></div>
         <div class="stat"><div class="k">A year ago</div><div class="v">${formatCoins(all[Math.max(0, t - 365)])}</div></div>
-      </div>`;
+      </div>
+      ${it.drop ? matInfoHtml(it) : ''}`;
+    panel.querySelectorAll('[data-mat]').forEach(a => a.onclick = e => { e.preventDefault(); selected = a.dataset.mat; renderChartPanel(); renderGrid(); });
     panel.querySelectorAll('[data-range]').forEach(b => b.onclick = () => { view = { from: +b.dataset.range, to: 0 }; hoverIdx = null; renderChartPanel(); });
     const rz = panel.querySelector('#resetZoom'); if (rz) rz.onclick = () => { view = { from: 730, to: 0 }; renderChartPanel(); };
     panel.querySelector('#timePick').onsubmit = e => {
@@ -577,11 +590,46 @@
     layout = drawChart(cv, data, start, hoverIdx, drag);
   }
 
+  // ---------- monster materials: who drops them, what they make ----------
+  const cpOf = id => (cache && cache[id]) ? livePrice(id) : ((allItems().find(i => i.id === id) || {}).base || 0);
+  function recipeValue(r) { // in cp
+    if (r.value.good) return cpOf(r.value.good);
+    if (r.value.magic) return (magicPriceNow(r.value.magic) || 0) * 100;
+    return (r.value.gp || 0) * 100;
+  }
+  function recipeCost(r) { return r.needs.reduce((s, n) => s + Math.min(...window.MATERIALS.ids(n).map(cpOf)) * n[1], 0); }
+  const nameOf = id => (allItems().find(i => i.id === id) || { name: id }).name;
+  const needText = n => `${n[1]}× ${window.MATERIALS.ids(n).map(id => `<a href="#" data-mat="${esc(id)}">${esc(nameOf(id))}</a>`).join(' or ')}`;
+  function craftHtml() {
+    const M = window.MATERIALS; if (!M) return '';
+    const want = mview === 'hell' ? M.CATS[1] : M.CATS[0];
+    const list = M.recipes.filter(r => r.needs.some(n => M.ids(n).some(id => { const it = M.byId(id); return it && it.cat === want; })));
+    return `<p class="small muted">Materials cost vs. what the result is worth here today.</p>` + list.map(r => {
+      const cost = recipeCost(r), val = recipeValue(r);
+      return `<div class="craft">
+        <div><b>${esc(r.name)}</b> <span class="small ${val >= cost ? 'up-good' : 'down-bad'}">worth ${formatCoins(val)}</span></div>
+        <div class="small">Needs: ${r.needs.map(needText).join(' + ')}</div>
+        <div class="small muted">${esc(r.tool)}, DC ${r.dc} · ${esc(r.time)} · materials ≈ ${formatCoins(cost)}</div>
+        <div class="small">${esc(r.effect)}</div></div>`;
+    }).join('');
+  }
+  function matInfoHtml(it) {
+    const M = window.MATERIALS, d = it.drop, uses = M.usesOf(it.id);
+    const who = String(d.types).replace(/^\/|\/$/g, '').split('|').map(s => s.replace(/\\b/g, '')).join(', ');
+    const mons = (window.BESTIARY || []).filter(m => M.dropsFor(m).includes(it)).sort((a, b) => crNum(a.cr) - crNum(b.cr));
+    return `<div class="mat-info">
+      ${it.note ? `<p class="small">${esc(it.note)}</p>` : ''}
+      <div class="small"><b>🗡 Dropped by:</b> ${d.hell ? '🔥 Hell monsters' : 'creatures'} of type <i>${esc(who)}</i>, CR ${d.minCr < 1 ? 'any' : d.minCr + ' or higher'}${mons.length ? ` — e.g. ${mons.slice(0, 6).map(m => esc(m.name) + ' (CR ' + esc(m.cr) + ')').join(', ')}${mons.length > 6 ? ` and ${mons.length - 6} more` : ''}` : ''}</div>
+      <div class="small" style="margin-top:4px"><b>⚒️ Used to craft:</b> ${uses.length ? uses.map(r => `${esc(r.name)} <span class="muted">(${r.needs.map(n => n[1] + '× ' + window.MATERIALS.ids(n).map(nameOf).join(' or ')).join(' + ')})</span>`).join(' · ') : '<span class="muted">sold to collectors and alchemists</span>'}</div>
+    </div>`;
+  }
+  const crNum = cr => { const s = String(cr || '0'); return s.includes('/') ? Number(s.split('/')[0]) / Number(s.split('/')[1]) : Number(s) || 0; };
+
   function renderGrid() {
     const grid = root.querySelector('#mgrid'); if (!grid) return;
     const t = today(), fw = firstWarDay();
     if (!cats().includes(cat)) cat = 'All';
-    const items = visibleItems().filter(i => cat === 'All' || i.cat === cat);
+    const items = viewItems().filter(i => cat === 'All' || i.cat === cat);
     grid.innerHTML = items.map(it => `
       <div class="mcard ${it.id === selected ? 'sel' : ''}" data-id="${it.id}">
         <div class="nm">${esc(it.name)}${!readOnly ? ` <button class="btn-x" title="Delete this item from the market" data-delitem="${it.id}">🗑</button>` : ''}</div>
@@ -808,7 +856,7 @@
     const it = window.MAGIC && window.MAGIC.ITEMS.find(i => i.name === name); if (!it) return null;
     if (!cache) buildHistory(); return magicPriceAt(it, today());
   }
-  function openGood(id) { selected = id; mview = 'goods'; cat = 'All'; }
+  function openGood(id) { const it = allItems().find(i => i.id === id); selected = id; mview = it ? viewOf(it) : 'goods'; cat = 'All'; }
   function openMagic(name) { magicSel = name; mview = 'magic'; mq.search = name; }
   const visibleGoods = () => visibleItems();
   function reload() { ms = loadM(); for (const k in live) live[k] = 0; cache = null; }
@@ -816,5 +864,5 @@
 
   window.addEventListener('resize', () => { if (root && root.querySelector('#mgrid')) { drawBig(); renderGrid(); } });
 
-  window.Market = { render, stop, reset, setCity, endDay, reload, useState, formatCoins, items: allItems, visibleGoods, priceNow, magicPriceNow, openGood, openMagic, _state: () => ms };
+  window.Market = { recipeValue, recipeCost, render, stop, reset, setCity, endDay, reload, useState, formatCoins, items: allItems, visibleGoods, priceNow, magicPriceNow, openGood, openMagic, _state: () => ms };
 })();
