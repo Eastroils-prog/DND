@@ -704,7 +704,7 @@
             ${L.hidden ? '<span class="badge missing">🙈 secret place</span>' : ''}
             <details class="small enemies-box"><summary>⚔️ Possible enemies (${enemiesAt(L).length})</summary>
               <div style="margin:6px 0">${enemyChips(L)}</div>
-              <button class="btn small" data-encounter="${L.id}">🎲 Roll encounter</button> <span data-encout="${L.id}"></span></details>
+              <button class="btn small" data-encounter="${L.id}">🎲 Roll encounter</button> <button class="btn small" data-lootat="${L.id}">💰 Loot</button> <span data-encout="${L.id}"></span></details>
             <div class="small muted">💰 ${esc(labelOf(PRICE_LEVELS, L.priceMod))} prices · ⚔️ ${esc(labelOf(EXPOSURE, L.warExposure))}</div>
             <div class="row" style="margin-top:8px">
               <button class="btn small" data-prices="${L.id}">💰 Prices here</button>
@@ -928,9 +928,11 @@
     root.querySelectorAll('[data-encounter]').forEach(b => b.onclick = () => {
       const L = loc(b.dataset.encounter), r = L && rollEncounter(L);
       const out = root.querySelector(`[data-encout="${b.dataset.encounter}"]`);
-      if (out) out.innerHTML = r ? `🎲 <b>${r.count}× <a href="#" data-monster="${esc(r.m.id)}">${esc(r.m.name)}</a></b> (CR ${esc(r.m.cr)})` : 'No enemies known here.';
+      if (out) out.innerHTML = r ? `🎲 <b>${r.count}× <a href="#" data-monster="${esc(r.m.id)}">${esc(r.m.name)}</a></b> (CR ${esc(r.m.cr)}) <button class="btn small" data-lootm="${esc(r.m.id)}" data-lootn="${r.count}">💰 Their loot</button>` : 'No enemies known here.';
       wireEnemyChips(out || root);
     });
+    root.querySelectorAll('[data-lootm]').forEach(b => b.onclick = e => { e.preventDefault(); window.Loot.open([{ id: b.dataset.lootm, n: +b.dataset.lootn || 1 }]); });
+    root.querySelectorAll('[data-lootat]').forEach(b => b.onclick = e => { e.preventDefault(); const L = loc(b.dataset.lootat); window.Loot.open([], { hoard: !!L && L.type === 'Dungeon' }); });
   }
 
   function renderBestiary(app) {
@@ -946,6 +948,7 @@
       <div class="split">
         <aside class="panel">
           <div class="row"><h2 style="margin:0">🐉 Bestiary <span class="muted small">(${mons.length})</span></h2>
+            <button class="btn" id="lootBtn" style="flex:0" title="Roll loot for a group of creatures">💰 Loot</button>
             <button class="btn primary" id="newMonster" style="flex:0">+ New</button></div>
           <div class="stack" style="margin-top:12px">
             <input id="mSearch" placeholder="🔍 Search name or place…" value="${esc(ui.mSearch || '')}">
@@ -963,6 +966,7 @@
     $('#mSearch').oninput = e => { ui.mSearch = e.target.value; const p = e.target.selectionStart; renderBestiary(app); const i = $('#mSearch'); i.focus(); i.setSelectionRange(p, p); };
     $('#mGroup').onchange = e => { ui.mGroup = e.target.value; renderBestiary(app); };
     $('#mType').onchange = e => { ui.mType = e.target.value; renderBestiary(app); };
+    $('#lootBtn').onclick = () => window.Loot.open([]);
     $('#newMonster').onclick = () => { ui.monsterEdit = 'new'; ui.mOpen = true; renderMonsterDetail(); };
     $('#mBack').onclick = () => { ui.mOpen = false; ui.monsterEdit = false; setDetail(false); window.scrollTo(0, 0); };
     app.querySelectorAll('[data-mid]').forEach(li => li.onclick = () => { ui.monsterId = li.dataset.mid; ui.monsterEdit = false; ui.mOpen = true; renderBestiary(app); });
@@ -978,6 +982,7 @@
     box.innerHTML = `
       <div class="row" style="justify-content:flex-start;margin-bottom:10px">
         <button class="btn small" id="mPrint" style="flex:0">🖨 Print</button>
+        <button class="btn small primary" id="mLoot" style="flex:0">💰 Roll loot</button>
         ${m.custom ? '<button class="btn small" id="mEdit" style="flex:0">✏️ Edit</button><button class="btn small danger" id="mDelete" style="flex:0">🗑 Delete</button>'
           : '<button class="btn small" id="mCopy" style="flex:0">📄 Copy & edit</button>'}
       </div>
@@ -993,6 +998,7 @@
         </div>
       </div>`;
     box.querySelectorAll('[data-mplace]').forEach(a => a.onclick = e => { e.preventDefault(); if (!showOnMap(a.dataset.mplace)) go('locations'); });
+    $('#mLoot').onclick = () => window.Loot.open([{ id: m.id, n: 1 }], { hoard: !!m.boss });
     $('#mPrint').onclick = () => {
       let area = $('#printArea'); if (!area) { area = document.createElement('div'); area.id = 'printArea'; document.body.appendChild(area); }
       area.innerHTML = statBlockHtml(m);
@@ -1554,7 +1560,7 @@
         <button class="btn-x" id="pinClose" title="Close">✕</button></div>
       ${L.notes ? `<p class="small prewrap">${esc(L.notes.length > 400 ? L.notes.slice(0, 400) + '…' : L.notes)}</p>` : ''}
       <ul class="members">${people.map(p => `<li>${avatar(p, 24)} <a href="#" data-goto="${p.id}">${esc(p.name)}</a> <span class="muted small">${esc(p.occupation || '')}</span></li>`).join('') || '<li class="muted small">No NPCs here yet.</li>'}</ul>
-      <div class="small" style="margin:8px 0 4px"><b>⚔️ Possible enemies here</b> <button class="btn small" data-encounter="${L.id}">🎲 Roll encounter</button> <span data-encout="${L.id}"></span></div>
+      <div class="small" style="margin:8px 0 4px"><b>⚔️ Possible enemies here</b> <button class="btn small" data-encounter="${L.id}">🎲 Roll encounter</button> <button class="btn small" data-lootat="${L.id}">💰 Loot</button> <span data-encout="${L.id}"></span></div>
       <div>${enemyChips(L)}</div>
       <div class="row" style="justify-content:flex-start">
         <button class="btn small" id="pinNewNpc" style="flex:0">+ NPC here</button>
@@ -1998,6 +2004,7 @@
     if (!ui.editing) route();
   }
 
+  if (window.Loot) window.Loot.init({ monsters: allMonsters });
   route();
   if (window.PWA) { window.PWA.addButton(() => ({})); window.PWA.maybeHint(() => ({})); }
   if (window.Search) window.Search.init({
