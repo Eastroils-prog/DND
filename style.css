@@ -389,3 +389,28 @@ body.locked .search-btn { display: none !important; }
 /* ---------- campaigns (Frindeval / Avernus) and Hell tags ---------- */
 .camp-seg .btn[data-camp="Avernus"].on { background: linear-gradient(180deg, #7a1d14, #4d100b); border-color: #c0392b; color: #ffd9c9; }
 .tag-badge { margin: 0 4px 4px 0; }
+
+/* ---------- loot roller ---------- */
+.loot-card { max-width: 860px; }
+.loot-row select { flex: 1 1 auto; min-width: 0; }
+.loot-total { margin-top: 12px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 10px; }
+.loot-found { border-color: var(--gold); margin-bottom: 10px; }
+.loot-found ul { margin: 6px 0 0; padding-left: 18px; }
+.loot-table { width: 100%; border-collapse: collapse; }
+.loot-table th, .loot-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; text-align: left; }
+.loot-table .num { text-align: right; white-space: nowrap; }
+.loot-table tr.loot-hi td { background: rgba(240, 180, 70, .16); }
+.loot-tiers { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; margin: 8px 0; }
+.loot-tiers input { width: 64px; }
+@media (max-width: 800px) { .loot-modal { padding: 8px; } .loot-table th:nth-child(5), .loot-table td:nth-child(5) { display: none; } }
+.table-wrap { overflow-x: auto; }
+.loot-row { display: grid; grid-template-columns: minmax(0, 1fr) 76px auto; gap: 8px; align-items: center; }
+.loot-row select, .loot-row input { width: 100%; min-width: 0; }
+.loot-opts { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 10px; }
+.loot-opts .check { flex: 1 1 220px; margin: 0; }
+.loot-opts .btn { flex: 0 0 auto; }
+.loot-roll { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 12px 0; }
+.loot-roll label { margin: 0; white-space: nowrap; }
+.loot-roll input[type=number] { width: 96px; flex: 0 0 auto; }
+.loot-roll .check { flex: 0 0 auto; }
+@media (max-width: 800px) { .loot-opts #lootRoll { width: 100%; } }
